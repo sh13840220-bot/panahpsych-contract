@@ -1,0 +1,6 @@
+{
+  "name": "قرارداد همکاری پلتفرم پناه",
+  "description": "سامانه تعاملی مشاهده، تکمیل و خروجی PDF قرارداد همکاری درمانگران با پلتفرم پناه",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

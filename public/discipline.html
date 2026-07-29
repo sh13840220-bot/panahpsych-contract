@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>آیین‌نامه انضباطی درمانگران پناه</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700&display=swap');
+
+        :root {
+            --primary-color: #0d9488;
+            --secondary-color: #0b7a70;
+            --background-color: #f2f1ed;
+            --card-background: #ffffff;
+            --text-color: #1f2937;
+            --light-text-color: #4b5563;
+            --border-color: #e5e7eb;
+            --level1-color: #fbbf24; /* زرد */
+            --level2-color: #f97316; /* نارنجی */
+            --level3-color: #ef4444; /* قرمز */
+        }
+
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.8;
+            margin: 0;
+            padding: 0;
+            direction: rtl;
+            text-align: right;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 40px auto;
+            background-color: var(--card-background);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            font-size: 1.8em;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .version {
+            display: block;
+            margin-top: 10px;
+            color: var(--light-text-color);
+            font-size: 0.9em;
+            font-weight: 400;
+        }
+
+        .intro {
+            background-color: #f0fdfa;
+            border-right: 5px solid var(--primary-color);
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-size: 1.05em;
+            margin-bottom: 40px;
+            color: #0f766e;
+            font-weight: 500;
+        }
+
+        .summary-box {
+            background-color: #fffbeb;
+            border: 1px solid #fde68a;
+            border-right: 5px solid #f59e0b;
+            padding: 20px;
+            margin-bottom: 40px;
+            border-radius: 8px;
+        }
+
+        .summary-box h2 {
+            color: #b45309;
+            margin-top: 0;
+            font-size: 1.3em;
+            font-weight: 700;
+        }
+
+        .chapter {
+            margin-bottom: 40px;
+        }
+
+        h2.chapter-title {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: var(--primary-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        ul, ol {
+            padding-right: 25px;
+        }
+
+        li {
+            margin-bottom: 12px;
+            color: var(--light-text-color);
+        }
+
+        li::marker {
+            color: var(--secondary-color);
+            font-weight: bold;
+        }
+
+        .violation-level {
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            border-right-width: 5px;
+            border-right-style: solid;
+        }
+
+        .level-1 { border-color: var(--level1-color); background-color: #fffdf5; }
+        .level-2 { border-color: var(--level2-color); background-color: #fffaf0; }
+        .level-3 { border-color: var(--level3-color); background-color: #fef2f2; }
+
+        .violation-level h3 {
+            margin-top: 0;
+            font-size: 1.2em;
+            font-weight: 700;
+        }
+        .level-1 h3 { color: #b45309; }
+        .level-2 h3 { color: #c2410c; }
+        .level-3 h3 { color: #b91c1c; }
+        
+        .action-title {
+            font-weight: 700;
+            color: var(--text-color);
+            margin-top: 15px;
+            display: block;
+        }
+
+        .final-remarks {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px dashed var(--border-color);
+            text-align: center;
+            font-style: italic;
+            color: var(--light-text-color);
+            font-weight: 500;
+        }
+
+        /* دکمه بازگشت برای تجربه بهتر مراجعین غیرچاپی */
+        .back-btn {
+            display: inline-block;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 0.9em;
+            margin-bottom: 20px;
+            transition: all 0.2s;
+        }
+        .back-btn:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-1px);
+        }
+
+        @media print {
+            body {
+                background-color: white;
+            }
+            .container {
+                box-shadow: none;
+                border: none;
+                margin: 0;
+                padding: 0;
+                max-width: 100%;
+            }
+            .back-btn {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <a href="/" class="back-btn">← بازگشت به قرارداد اصلی</a>
+        
+        <header>
+            <h1>پیوست شماره ۲: آیین‌نامه انضباطی درمانگران پناه</h1>
+            <span class="version">نسخه ۱.۰</span>
+        </header>
+
+        <p class="intro">هدف این آیین‌نامه، حفظ کیفیت خدمات، صیانت از حقوق مراجعان، حمایت از درمانگران و حفظ اعتبار پلتفرم پناه است. تمامی درمانگران با امضای قرارداد همکاری، مفاد این آیین‌نامه را نیز می‌پذیرند.</p>
+
+        <!-- خلاصه آیین‌نامه -->
+        <div class="summary-box">
+            <h2>خلاصه کلیدی آیین‌نامه</h2>
+            <p>این آیین‌نامه بر چند اصل اساسی تأکید دارد:</p>
+            <ul>
+                <li><strong>اخلاق حرفه‌ای:</strong> رفتار محترمانه، بدون تبعیض و مبتنی بر علم با تمام مراجعان.</li>
+                <li><strong>نظم و تعهد:</strong> حضور به‌موقع در جلسات، اطلاع‌رسانی صحیح در صورت لغو و پرهیز از کنسلی‌های مکرر.</li>
+                <li><strong>حفظ حریم‌ها:</strong> ممنوعیت هرگونه رابطه شخصی، مالی یا عاطفی با مراجع و حفاظت کامل از اطلاعات او.</li>
+                <li><strong>ارتباط شفاف با پناه:</strong> به‌روزرسانی اطلاعات، پاسخگویی به پشتیبانی و گزارش مشکلات مهم.</li>
+                <li><strong>پیامدهای تخلف:</strong> تخلفات در سه سطح (خفیف، متوسط، شدید) دسته‌بندی شده و منجر به تذکر، تعلیق یا فسخ قرارداد می‌شود.</li>
+            </ul>
+        </div>
+
+        <!-- فصل اول -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل اول: اصول حرفه‌ای</h2>
+            <p>درمانگر متعهد می‌شود:</p>
+            <ol>
+                <li>با تمامی مراجعان بدون تبعیض از نظر جنسیت، قومیت، زبان، مذهب، گرایش سیاسی، وضعیت اقتصادی یا سایر ویژگی‌های فردی برخورد حرفه‌ای داشته باشد.</li>
+                <li>در تمامی جلسات شأن و کرامت مراجع را حفظ نماید.</li>
+                <li>از هرگونه توهین، تحقیر، تهدید، سوءاستفاده عاطفی، مالی یا حرفه‌ای خودداری نماید.</li>
+                <li>از بیان ادعاهای غیرعلمی یا درمان‌های فاقد پشتوانه علمی به‌عنوان روش قطعی درمان پرهیز کند.</li>
+                <li>در صورت خارج بودن مشکل مراجع از حوزه تخصص خود، موضوع را به مراجع اعلام کرده و در صورت لزوم او را به متخصص مناسب ارجاع دهد.</li>
+            </ol>
+        </div>
+
+        <!-- فصل دوم -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل دوم: نظم کاری</h2>
+            <p>درمانگر موظف است:</p>
+            <ul>
+                <li>در زمان تعیین‌شده در جلسه حاضر باشد.</li>
+                <li>در صورت تأخیر بیش از ۱۵ دقیقه، موضوع را به مراجع و پناه اطلاع دهد.</li>
+                <li>در صورت لغو جلسه، حداقل ۲۴ ساعت قبل اطلاع‌رسانی کند، مگر در شرایط اضطراری.</li>
+                <li>پس از پذیرش نوبت، از لغو مکرر جلسات خودداری نماید.</li>
+            </ul>
+        </div>
+
+        <!-- فصل سوم -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل سوم: رفتار با مراجع</h2>
+            <p>درمانگر حق ندارد:</p>
+            <ul>
+                <li>با مراجع وارد رابطه مالی خارج از خدمات درمانی شود.</li>
+                <li>از مراجع درخواست قرض، هدیه با ارزش یا سرمایه‌گذاری نماید.</li>
+                <li>از موقعیت درمانی برای ایجاد رابطه شخصی یا عاطفی سوءاستفاده کند.</li>
+                <li>اطلاعات مراجع را برای تبلیغات یا تولید محتوا منتشر کند، مگر با رضایت آگاهانه و در چارچوب قانون.</li>
+            </ul>
+        </div>
+        
+        <!-- فصل چهارم -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل چهارم: ارتباط با پلتفرم</h2>
+            <p>درمانگر موظف است:</p>
+            <ul>
+                <li>اطلاعات تماس خود را به‌روز نگه دارد.</li>
+                <li>پیام‌های پشتیبانی پناه را در زمان متعارف پاسخ دهد.</li>
+                <li>در صورت تغییر پروانه فعالیت، محل کار یا وضعیت حرفه‌ای، پناه را مطلع کند.</li>
+                <li>گزارش هرگونه مشکل مهم در روند درمان که بر همکاری با پلتفرم اثر می‌گذارد، در حدی که محرمانگی مراجع نقض نشود، به پناه اطلاع دهد.</li>
+            </ul>
+        </div>
+
+        <!-- فصل پنجم -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل پنجم: تخلفات</h2>
+            <div class="violation-level level-1">
+                <h3>تخلفات سطح یک (خفیف)</h3>
+                <ul>
+                    <li>پاسخ‌ندادن مکرر به پشتیبانی.</li>
+                    <li>تأخیرهای محدود.</li>
+                    <li>تکمیل نکردن اطلاعات موردنیاز.</li>
+                    <li>بی‌نظمی اداری.</li>
+                </ul>
+                <span class="action-title">اقدام انضباطی:</span>
+                <ul>
+                    <li>تذکر شفاهی.</li>
+                    <li>اخطار کتبی.</li>
+                </ul>
+            </div>
+            <div class="violation-level level-2">
+                <h3>تخلفات سطح دو (متوسط)</h3>
+                <ul>
+                    <li>لغو مکرر جلسات.</li>
+                    <li>بی‌احترامی به مراجع.</li>
+                    <li>دریافت هزینه اضافی بدون هماهنگی.</li>
+                    <li>تبلیغ خدمات شخصی خارج از توافق با پناه برای مراجعان معرفی‌شده.</li>
+                    <li>رعایت نکردن استانداردهای حرفه‌ای پس از تذکر.</li>
+                </ul>
+                <span class="action-title">اقدام انضباطی:</span>
+                <ul>
+                    <li>اخطار کتبی.</li>
+                    <li>تعلیق همکاری تا ۳۰ روز.</li>
+                    <li>محدود شدن معرفی مراجع جدید.</li>
+                </ul>
+            </div>
+            <div class="violation-level level-3">
+                <h3>تخلفات سطح سه (شدید)</h3>
+                <ul>
+                    <li>دریافت مستقیم وجه از مراجع معرفی‌شده با هدف دور زدن پلتفرم.</li>
+                    <li>افشای اطلاعات محرمانه.</li>
+                    <li>جعل مدارک.</li>
+                    <li>رفتار غیراخلاقی حرفه‌ای.</li>
+                    <li>هرگونه سوءاستفاده مالی یا عاطفی از مراجع.</li>
+                    <li>ارائه اطلاعات خلاف واقع به پناه.</li>
+                    <li>محکومیت قطعی مؤثر که مانع ادامه فعالیت حرفه‌ای شود.</li>
+                </ul>
+                <span class="action-title">اقدام انضباطی:</span>
+                <ul>
+                    <li>فسخ فوری قرارداد.</li>
+                    <li>حذف از پلتفرم.</li>
+                    <li>مطالبه خسارت در حدود قرارداد و قوانین.</li>
+                    <li>همکاری با مراجع قانونی در صورت وجود تکلیف قانونی.</li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- فصل ششم -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل ششم: ارزیابی کیفیت</h2>
+            <p>عملکرد درمانگران به‌صورت دوره‌ای بر اساس شاخص‌های زیر ارزیابی می‌شود:</p>
+            <ul>
+                <li>رضایت مراجعان.</li>
+                <li>نظم در برگزاری جلسات.</li>
+                <li>همکاری با تیم پشتیبانی.</li>
+                <li>رعایت اصول اخلاق حرفه‌ای.</li>
+                <li>میزان شکایات مستند.</li>
+                <li>کیفیت تعامل با مراجعان.</li>
+            </ul>
+             <p>نتایج این ارزیابی می‌تواند در میزان معرفی مراجعان و ادامه همکاری مؤثر باشد.</p>
+        </div>
+        
+        <!-- فصل هفتم -->
+        <div class="chapter">
+            <h2 class="chapter-title">فصل هفتم: حق اعتراض</h2>
+            <p>در صورت اعمال هرگونه تصمیم انضباطی، درمانگر می‌تواند ظرف ۷ روز کاری اعتراض خود را به‌صورت کتبی برای پناه ارسال کند.</p>
+            <p>پناه موظف است اعتراض را بررسی کرده و نتیجه را حداکثر ظرف ۱۵ روز کاری اعلام نماید.</p>
+        </div>
+
+        <p class="final-remarks">
+            این آیین‌نامه با هدف ایجاد محیطی امن، حرفه‌ای و مبتنی بر اعتماد برای مراجعان و درمانگران تدوین شده است و رعایت آن بخشی از تعهدات همکاری با پلتفرم پناه محسوب می‌شود.
+        </p>
+
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #0d9488;
+  --color-secondary: #0b7a70;
+  --color-bg-light: #F2F1ED;
+  --color-text-dark: #111827;
+}
+
+body {
+  font-family: "Vazirmatn", sans-serif;
+  background-color: #F2F1ED;
+  color: #111827;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* استایل‌های اختصاصی برای دکمه‌ها و عناصر تعاملی */
+.no-print {
+  transition: all 0.2s ease-in-out;
+}
+
+/* خط‌چین‌های مشخصات طرفین */
+.blank-field {
+  border-bottom: 2px dashed #0d9488;
+  display: inline-block;
+  min-width: 120px;
+  text-align: center;
+  font-weight: 600;
+  color: #111827;
+  padding: 0 4px;
+  transition: all 0.2s;
+}
+
+.blank-field:empty::before {
+  content: "................................";
+  color: #9CA3AF;
+  font-weight: normal;
+}
+
+/* واترمارک مدرن پناه */
+.watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 140px;
+  font-weight: 900;
+  color: #0d9488;
+  opacity: 0.03;
+  pointer-events: none;
+  user-select: none;
+  letter-spacing: 0.1em;
+  z-index: 0;
+}
+
+/* هدر و فوتر چاپی صوری در صورت نیاز */
+@media print {
+  html, body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* اجبار مرورگر به حفظ رنگ‌های پس‌زمینه و حاشیه‌ها */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* پنهان کردن تمام دکمه‌ها و کنترل‌های تعاملی */
+  .no-print {
+    display: none !important;
+  }
+
+  /* بازنشانی کانتینر برای پهنای کامل کاغذ */
+  .print-container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  /* کنترل صفحه‌بندی برای جلوگیری از بریدگی متن */
+  .page-break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .page-break-after-avoid {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* تنظیم فیلدهای خالی برای پرینت */
+  .blank-field {
+    border-bottom: 1.5px dashed #000000 !important;
+    color: #000000 !important;
+  }
+
+  .watermark {
+    opacity: 0.015 !important;
+  }
+}
+
+/* استایل‌های برندینگ و تم رنگی پناه */
+.article h2,
+.summary-box h3,
+.parties-box h3,
+.confirmation h3 {
+  color: #0d9488 !important;
+}
+
+.article h2 {
+  border-bottom-color: #E2E1DC !important; /* رنگ حاشیه گرم */
+}
+
+@page {
+  size: A4;
+  margin: 20mm 20mm 20mm 20mm; /* حاشیه ۲۰ میلی‌متری از تمام جهات */
+}
