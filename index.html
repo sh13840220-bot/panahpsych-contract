@@ -8,10 +8,61 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   </head>
   <body class="bg-[#f4f7f6] min-h-screen">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+
+    <script>
+      (function() {
+        const SUPABASE_URL = 'https://acacyggmexbcbuggzwba.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjYWN5Z2dtZXhiY2J1Z2d6d2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDIxOTcsImV4cCI6MjEwMTY3ODE5N30.OKsIKwfIN7c9KhAfnUKhrntONeOWFNRANJ65HZnSNBc';
+        const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+        document.addEventListener('submit', async (e) => {
+          const form = document.getElementById('contractForm') || e.target;
+          if (form && (form.id === 'contractForm' || e.target === form)) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('submitBtn');
+            if (submitBtn) {
+              submitBtn.innerText = 'در حال ارسال...';
+              submitBtn.disabled = true;
+            }
+
+            const fullNameEl = document.getElementById('full_name');
+            const nationalIdEl = document.getElementById('national_id');
+            const emailEl = document.getElementById('email');
+            const phoneEl = document.getElementById('phone');
+
+            const formData = {
+              full_name: fullNameEl ? fullNameEl.value : '',
+              national_id: nationalIdEl ? nationalIdEl.value : '',
+              email: emailEl ? emailEl.value : '',
+              phone: phoneEl ? phoneEl.value : '',
+              signature_data: 'ثبت شده در PDF'
+            };
+
+            if (supabaseClient) {
+              const { data, error } = await supabaseClient.from('contracts').insert([formData]);
+
+              if (error) {
+                alert('خطا در ارسال: ' + error.message);
+                if (submitBtn) {
+                  submitBtn.disabled = false;
+                  submitBtn.innerText = 'ارسال قرارداد';
+                }
+              } else {
+                alert('قرارداد با موفقیت برای ما ارسال شد.');
+                if (submitBtn) {
+                  submitBtn.innerText = 'ارسال شد';
+                }
+              }
+            }
+          }
+        });
+      })();
+    </script>
   </body>
 </html>
 

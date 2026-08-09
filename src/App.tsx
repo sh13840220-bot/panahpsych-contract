@@ -174,11 +174,12 @@ export default function App() {
       <div className="no-print max-w-[900px] mx-auto mb-6">
         <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-[#0d9488] flex items-center justify-center text-white font-black text-xl shadow-md shadow-teal-700/20">
-              P
-            </div>
+            <img 
+              src="/assets/images/panah_logo_light.webp" 
+              alt="پناه | Panah" 
+              className="h-[60px] w-auto object-contain"
+            />
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-stone-800 m-0 pb-0.5 border-0">پناه | Panah</h1>
               <p className="text-xs text-stone-500 m-0">سامانه قراردادهای پلتفرم پناه - ویرایش تعاملی و نسخه PDF</p>
             </div>
           </div>
