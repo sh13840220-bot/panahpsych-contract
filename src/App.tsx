@@ -20,7 +20,8 @@ import {
   Shield,
   HelpCircle,
   Upload,
-  X
+  X,
+  FileCheck
 } from 'lucide-react';
 
 // تابع کمکی برای تبدیل ارقام فارسی و عربی به انگلیسی و فیلتر کردن تمامی کاراکترهای غیرعددی
@@ -114,10 +115,12 @@ export default function App() {
       nationalId: '0018947253',
       systemId: '45129-ر',
       phone: '09123456789',
+      email: 'sajjadi@example.com',
       address: 'تهران، خیابان ولیعصر، بالاتر از میدان ونک، کوچه شریفی، پلاک ۱۲، واحد ۴',
       sheba: '540120000000001234567890',
       signDate: '۱۴۰۵/۰۵/۲۵',
     });
+    setSignatureImage('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80"><path d="M20 50 Q 50 10, 80 50 T 140 50" fill="none" stroke="%230d9488" stroke-width="3"/></svg>');
   };
 
   // پاک کردن اطلاعات فرم
@@ -129,11 +132,27 @@ export default function App() {
       nationalId: '',
       systemId: '',
       phone: '',
+      email: '',
       address: '',
       sheba: '',
       signDate: '',
     });
+    setSignatureImage(null);
   };
+
+  // چک کردن کامل بودن تمامی اطلاعات فرم و تصویر امضا
+  const isFormValid = Boolean(
+    formData.name.trim() !== '' &&
+    formData.fatherName.trim() !== '' &&
+    formData.nationalId.trim().length === 10 &&
+    formData.systemId.trim() !== '' &&
+    formData.phone.trim() !== '' &&
+    formData.email.trim() !== '' &&
+    formData.sheba.trim().length === 24 &&
+    formData.address.trim() !== '' &&
+    formData.signDate.trim() !== '' &&
+    signatureImage !== null
+  );
 
   // تابع پرینت بومی مرورگر
   const handlePrint = () => {
@@ -169,16 +188,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F1ED] py-6 px-4 md:px-8 text-stone-800 dir-rtl select-text">
+    <div className="min-h-screen bg-[#F2F1ED] py-4 sm:py-6 px-2.5 sm:px-4 md:px-8 text-stone-800 dir-rtl select-text">
       
       {/* هدر بالایی و کنترل پنل - در پرینت پنهان می‌شود */}
-      <div className="no-print max-w-[900px] mx-auto mb-6">
-        <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+      <div className="no-print max-w-[900px] mx-auto mb-4 sm:mb-6">
+        <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-stone-200">
           <div className="flex items-center gap-3">
             <img 
               src="/assets/images/panah_logo_light.webp" 
               alt="پناه | Panah" 
-              className="h-[60px] w-auto object-contain"
+              className="h-[50px] sm:h-[60px] w-auto object-contain"
             />
             <div>
               <p className="text-xs text-stone-500 m-0">سامانه قراردادهای پلتفرم پناه - ویرایش تعاملی و نسخه PDF</p>
@@ -198,7 +217,7 @@ export default function App() {
         </header>
 
         {/* دکمه باز و بسته کردن دستیار فرم */}
-        <div className="flex justify-end mt-4">
+        <div className="flex justify-end mt-3 sm:mt-4">
           <button 
             onClick={() => setShowAssistant(!showAssistant)}
             className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#0d9488] bg-stone-200/40 hover:bg-stone-200/70 px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
@@ -218,8 +237,8 @@ export default function App() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
-                <div className="flex items-center justify-between mb-4 pb-2 border-b border-stone-100">
+              <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-stone-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-stone-100">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[#0d9488]" />
                     <h3 className="font-bold text-stone-900 text-sm">تکمیل مشخصات درمانگر</h3>
@@ -228,7 +247,7 @@ export default function App() {
                     <button 
                       type="button"
                       onClick={fillSampleData}
-                      className="flex items-center gap-1 text-xs font-semibold text-[#0d9488] bg-[#0d9488]/10 hover:bg-[#0d9488]/20 px-3 py-1.5 rounded-lg cursor-pointer transition-all"
+                      className="flex items-center gap-1 text-xs font-semibold text-[#0d9488] bg-[#0d9488]/10 hover:bg-[#0d9488]/20 px-2.5 sm:px-3 py-1.5 rounded-lg cursor-pointer transition-all"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>تکمیل با اطلاعات تست</span>
@@ -236,7 +255,7 @@ export default function App() {
                     <button 
                       type="button"
                       onClick={clearForm}
-                      className="flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg cursor-pointer transition-all"
+                      className="flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 sm:px-3 py-1.5 rounded-lg cursor-pointer transition-all"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>پاک کردن فرم</span>
@@ -245,7 +264,7 @@ export default function App() {
                 </div>
 
                 {/* فرم فیلدها */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4">
                   <div>
                     <label className="block text-xs text-stone-500 font-semibold mb-1">جنسیت</label>
                     <select
@@ -417,7 +436,12 @@ export default function App() {
                   <button
                     type="submit"
                     id="submitBtn"
-                    className="bg-[#0d9488] hover:bg-[#0b7a70] text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all text-xs cursor-pointer"
+                    disabled={!isFormValid}
+                    className={`font-bold py-2.5 px-6 rounded-xl transition-all text-xs ${
+                      isFormValid
+                        ? 'bg-[#0d9488] hover:bg-[#0b7a70] text-white shadow-md cursor-pointer'
+                        : 'bg-stone-200 text-stone-400 cursor-not-allowed border border-stone-300'
+                    }`}
                   >
                     ارسال قرارداد
                   </button>
@@ -481,24 +505,24 @@ export default function App() {
       {/* =========================================
          برگه اصلی قرارداد (A4 Sheet Simulation)
          ========================================= */}
-      <main className="print-container relative overflow-hidden max-w-[900px] mx-auto bg-white p-8 md:p-14 rounded-2xl shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05),_0_10px_10px_-5px_rgba(0,0,0,0.02)] border border-stone-200/80 print:border-0 print:shadow-none print:p-0">
+      <main className="print-container relative overflow-hidden max-w-[900px] mx-auto bg-white p-4 sm:p-8 md:p-14 rounded-2xl shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05),_0_10px_10px_-5px_rgba(0,0,0,0.02)] border border-stone-200/80 print:border-0 print:shadow-none print:p-0">
         
         {/* واترمارک مدرن پناه در پس‌زمینه سند */}
         <div className="watermark" aria-hidden="true">PANAH</div>
 
         {/* عنوان سند */}
-        <h1 className="relative z-10 text-center text-[#0d9488] text-xl md:text-2xl font-black pb-5 mb-8 border-b-2 border-stone-200 leading-normal">
+        <h1 className="relative z-10 text-center text-[#0d9488] text-lg sm:text-xl md:text-2xl font-black pb-3.5 sm:pb-5 mb-6 sm:mb-8 border-b-2 border-stone-200 leading-snug sm:leading-normal">
           قرارداد همکاری حرفه‌ای درمانگر با پلتفرم پناه
         </h1>
 
         {/* =========================================
            بخش خلاصه قرارداد (ویژه‌ی مطالعه اجمالی)
            ========================================= */}
-        <div className="page-break-inside-avoid summary-box bg-[#0d9488]/5 border-r-4 border-[#0d9488] p-6 rounded-xl mb-8 relative z-10">
-          <h3 className="text-[#0d9488] font-extrabold text-base md:text-lg m-0 mb-3 flex items-center gap-2">
+        <div className="page-break-inside-avoid summary-box bg-[#0d9488]/5 border-r-4 border-[#0d9488] p-3.5 sm:p-6 rounded-xl mb-6 sm:mb-8 relative z-10">
+          <h3 className="text-[#0d9488] font-extrabold text-sm sm:text-base md:text-lg m-0 mb-2.5 sm:mb-3 flex items-center gap-2">
             <span>📑 خلاصه سریع قرارداد (برای مطالعه اجمالی)</span>
           </h3>
-          <ul className="list-disc pr-5 space-y-2 text-xs md:text-sm text-stone-700 leading-relaxed font-medium">
+          <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-stone-700 leading-relaxed font-medium">
             <li><strong>موضوع:</strong> همکاری جهت ارائه خدمات مشاوره. پناه واسطه معرفی مراجع است و مسئولیت علمی و درمانی کاملاً با درمانگر است.</li>
             <li><strong>مدت زمان:</strong> یک ساله (با قابلیت تمدید خودکار).</li>
             <li><strong>امور مالی:</strong> کسر ۲۰٪ کمیسیون پناه + ۲٪ مالیات از مبلغ هر جلسه. تسویه تا دهم هر ماه انجام می‌شود.</li>
@@ -512,11 +536,11 @@ export default function App() {
         {/* =========================================
            بخش معرفی طرفین قرارداد
            ========================================= */}
-        <div className="page-break-inside-avoid parties-box flex flex-col md:flex-row justify-between gap-6 bg-[#FDFDFD] p-6 rounded-xl border border-stone-200 shadow-sm mb-8 relative z-10">
+        <div className="page-break-inside-avoid parties-box flex flex-col md:flex-row justify-between gap-4 sm:gap-6 bg-[#FDFDFD] p-3.5 sm:p-6 rounded-xl border border-stone-200 shadow-sm mb-6 sm:mb-8 relative z-10">
           
           {/* طرف اول */}
-          <div className="w-full md:w-1/2 space-y-2 text-sm">
-            <h3 className="text-[#0d9488] font-extrabold text-base pb-1 border-b border-stone-200 mb-3 flex items-center gap-1.5">
+          <div className="w-full md:w-1/2 space-y-1.5 sm:space-y-2 text-xs sm:text-sm">
+            <h3 className="text-[#0d9488] font-extrabold text-sm sm:text-base pb-1 border-b border-stone-200 mb-2 sm:mb-3 flex items-center gap-1.5">
               <span className="w-1.5 h-4 bg-[#0d9488] rounded-sm"></span>
               <span>طرف اول: پلتفرم پناه</span>
             </h3>
@@ -526,51 +550,51 @@ export default function App() {
           </div>
 
           {/* طرف دوم (درمانگر با فیلدهای تعاملی) */}
-          <div className="w-full md:w-1/2 space-y-2 text-sm relative z-10">
-            <h3 className="text-[#0d9488] font-extrabold text-base pb-1 border-b border-stone-200 mb-3 flex items-center gap-1.5">
+          <div className="w-full md:w-1/2 space-y-1.5 sm:space-y-2 text-xs sm:text-sm relative z-10">
+            <h3 className="text-[#0d9488] font-extrabold text-sm sm:text-base pb-1 border-b border-stone-200 mb-2 sm:mb-3 flex items-center gap-1.5">
               <span className="w-1.5 h-4 bg-[#0d9488] rounded-sm"></span>
               <span>طرف دوم: درمانگر</span>
             </h3>
             
-            <div className="flex flex-wrap items-center gap-1 leading-8">
+            <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
               <span className="text-stone-600 font-medium">
                 {formData.gender === 'خانم' ? 'خانم' : (formData.gender === 'آقای' || formData.gender === 'آقا') ? 'آقا' : 'خانم/آقای'}:
               </span>
-              <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[150px] px-1 bg-stone-50/50 rounded">
+              <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[120px] max-w-full break-words px-1 bg-stone-50/50 rounded">
                 {formData.name || "............................"}
               </span>
               
               <span className="text-stone-600 font-medium mr-1">فرزند:</span>
-              <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[90px] px-1 bg-stone-50/50 rounded">
+              <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[80px] max-w-full break-words px-1 bg-stone-50/50 rounded">
                 {formData.fatherName || "................"}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 leading-8">
+            <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
               <span className="text-stone-600 font-medium">شماره ملی:</span>
-              <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[120px] px-1 bg-stone-50/50 rounded">
+              <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-stone-50/50 rounded">
                 {formData.nationalId || "........................"}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 leading-8">
+            <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
               <span className="text-stone-600 font-medium">نظام روانشناسی:</span>
-              <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[120px] px-1 bg-stone-50/50 rounded">
+              <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-stone-50/50 rounded">
                 {formData.systemId || "........................"}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 leading-8">
+            <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
               <span className="text-stone-600 font-medium">شماره همراه:</span>
-              <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[120px] px-1 bg-stone-50/50 rounded">
+              <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-stone-50/50 rounded">
                 {formData.phone || "........................"}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 leading-8">
+            <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
               <span className="text-stone-600 font-medium">شماره شبا:</span>
-              <span className="font-bold text-stone-900 font-mono mr-1">IR</span>
-              <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[180px] px-1 bg-stone-50/50 rounded">
+              <span className="font-bold text-stone-900 font-mono mr-0.5">IR</span>
+              <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[130px] max-w-full break-all px-1 bg-stone-50/50 rounded text-xs sm:text-sm">
                 {formData.sheba || "........................................"}
               </span>
             </div>
@@ -578,10 +602,10 @@ export default function App() {
         </div>
 
         {/* فیلد آدرس با نمایش خودکار */}
-        <div className="page-break-inside-avoid bg-[#FDFDFD] p-4 rounded-xl border border-stone-200 mb-8 text-sm relative z-10">
-          <div className="flex flex-col md:flex-row items-start md:items-center gap-2 leading-8">
+        <div className="page-break-inside-avoid bg-[#FDFDFD] p-3.5 sm:p-4 rounded-xl border border-stone-200 mb-6 sm:mb-8 text-xs sm:text-sm relative z-10">
+          <div className="flex flex-col md:flex-row items-start md:items-center gap-1.5 sm:gap-2 leading-7 sm:leading-8">
             <span className="text-stone-600 font-bold shrink-0">آدرس دقیق درمانگر:</span>
-            <span className="inline-block font-semibold text-stone-900 border-b border-dashed border-stone-300 pb-1 text-right w-full min-h-[24px] px-1 bg-stone-50/50 rounded">
+            <span className="inline-block font-semibold text-stone-900 border-b border-dashed border-stone-300 pb-1 text-right w-full min-h-[24px] px-1 bg-stone-50/50 rounded break-all text-xs sm:text-sm">
               {formData.address || "................................................................................................................................................................................"}
             </span>
           </div>
@@ -590,11 +614,11 @@ export default function App() {
         {/* =========================================
            متن اصلی قرارداد (ماده‌ها)
            ========================================= */}
-        <div className="space-y-6 text-sm md:text-base text-slate-800 leading-relaxed">
+        <div className="space-y-4 sm:space-y-6 text-xs sm:text-sm md:text-base text-slate-800 leading-relaxed">
           
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱ - موضوع قرارداد</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱ - موضوع قرارداد</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               موضوع این قرارداد عبارت است از همکاری درمانگر با پلتفرم پناه به منظور ارائه خدمات مشاوره و روان‌درمانی به مراجعانی که از طریق پلتفرم پناه معرفی می‌شوند.
               پناه صرفاً نقش واسطه معرفی و مدیریت فرآیند دریافت و پرداخت هزینه خدمات را بر عهده دارد و مسئول ارائه خدمات درمانی نمی‌باشد.
               تمام مسئولیت علمی، درمانی، اخلاقی و حرفه‌ای جلسات بر عهده درمانگر است.
@@ -602,16 +626,16 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۲ - مدت قرارداد</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۲ - مدت قرارداد</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               مدت این قرارداد یک سال شمسی از تاریخ امضا می‌باشد.
               در صورتی که هیچ‌یک از طرفین تا ۳۰ روز پیش از پایان قرارداد، عدم تمایل خود به ادامه همکاری را اعلام نکند، قرارداد به صورت خودکار برای یک سال دیگر تمدید خواهد شد.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۳ - نحوه همکاری</h2>
-            <ul className="list-disc pr-5 space-y-1.5 text-justify">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۳ - نحوه همکاری</h2>
+            <ul className="list-disc pr-4 sm:pr-5 space-y-1 sm:space-y-1.5 text-right sm:text-justify">
               <li>درمانگر متعهد می‌شود خدمات مشاوره حضوری، آنلاین یا تلفنی را مطابق اطلاعات اعلام‌شده به پناه ارائه نماید.</li>
               <li>پناه متعهد می‌شود مراجعان را حداکثر بر اساس ظرفیت اعلامی درمانگر معرفی نماید.</li>
               <li>درمانگر مختار است زمان‌های قابل رزرو خود را اعلام نماید.</li>
@@ -620,8 +644,8 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۴ - نحوه دریافت هزینه خدمات</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۴ - نحوه دریافت هزینه خدمات</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               کلیه پرداخت‌های مراجعان صرفاً به حساب معرفی‌شده از سوی پناه انجام می‌شود.
               درمانگر مجاز به دریافت مستقیم وجه از مراجع معرفی‌شده توسط پناه نمی‌باشد مگر با موافقت کتبی پناه.
               پناه متعهد است پس از کسر کسورات قانونی و کمیسیون توافق‌شده، سهم درمانگر را مطابق این قرارداد پرداخت نماید.
@@ -629,24 +653,24 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۵ - کمیسیون همکاری</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۵ - کمیسیون همکاری</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               حق‌الزحمه پناه بابت هر جلسه مشاوره معادل <strong>۲۰ درصد</strong> مبلغ اعلامی به مراجع می‌باشد.
               این مبلغ پیش از تسویه با درمانگر کسر خواهد شد.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۶ - مالیات</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۶ - مالیات</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               مطابق قوانین مالیاتی، مبلغی معادل <strong>۲ درصد</strong> مبلغ هر جلسه به عنوان مالیات از سهم درمانگر کسر خواهد شد.
               در صورت تغییر قوانین مالیاتی کشور، میزان کسورات مطابق قوانین جدید اصلاح خواهد شد.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۷ - نحوه تسویه حساب</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۷ - نحوه تسویه حساب</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه موظف است حداکثر تا روز پنجم هر ماه، گزارش مالی ماه قبل را برای درمانگر ارسال نماید.
               تسویه حساب حداکثر تا روز دهم هر ماه انجام خواهد شد.
               پرداخت صرفاً به شماره شبای اعلام‌شده توسط درمانگر انجام می‌شود.
@@ -655,23 +679,23 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۸ - محل و بستر ارائه خدمات</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۸ - محل و بستر ارائه خدمات</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه هیچ‌گونه تعهدی نسبت به تأمین موارد زیر ندارد و این موارد بر عهده درمانگر خواهد بود:
             </p>
-            <ul className="list-disc pr-5 space-y-1">
+            <ul className="list-disc pr-4 sm:pr-5 space-y-1 text-right sm:text-justify mt-1.5">
               <li>محل برگزاری جلسات حضوری</li>
               <li>سامانه برگزاری جلسات آنلاین</li>
               <li>خط تلفن جلسات تلفنی</li>
             </ul>
-            <p className="text-justify m-0 mt-2">
+            <p className="text-right sm:text-justify m-0 mt-2 leading-relaxed">
               درمانگر موظف است امکانات لازم برای ارائه خدمات با کیفیت مناسب را فراهم نماید.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۹ - مدارک درمانگر</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۹ - مدارک درمانگر</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               درمانگر اظهار می‌نماید که کلیه مدارک ارائه‌شده به پناه صحیح، معتبر و قانونی است.
               مسئولیت هرگونه جعل، ارائه اطلاعات خلاف واقع یا استفاده از مدارک فاقد اعتبار بر عهده درمانگر خواهد بود.
               در صورت احراز هرگونه مغایرت، پناه حق فسخ فوری قرارداد را خواهد داشت.
@@ -679,8 +703,8 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۰ - تعهدات درمانگر</h2>
-            <ul className="list-decimal pr-5 space-y-1.5 text-justify font-medium">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۰ - تعهدات درمانگر</h2>
+            <ul className="list-decimal pr-4 sm:pr-5 space-y-1.5 text-right sm:text-justify font-medium">
               <li>۱۰-۱. خدمات مشاوره و روان‌درمانی را مطابق اصول علمی، اخلاق حرفه‌ای و قوانین جاری کشور ارائه نماید.</li>
               <li>۱۰-۲. در برخورد با مراجعان، احترام، بی‌طرفی، رازداری و شأن حرفه‌ای را رعایت کند.</li>
               <li>۱۰-۳. از هرگونه رفتار توهین‌آمیز، تبعیض‌آمیز، تحقیرکننده یا خارج از چارچوب حرفه‌ای خودداری نماید.</li>
@@ -692,8 +716,8 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۱ - محرمانگی اطلاعات</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۱ - محرمانگی اطلاعات</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               درمانگر متعهد است تمامی اطلاعات مربوط به مراجعان را محرمانه تلقی نماید.
               این اطلاعات شامل موارد زیر است اما محدود به آن نیست:
               اطلاعات هویتی، شماره تماس، آدرس، سوابق درمان، فایل‌های صوتی، تصاویر، پیام‌ها، اسناد پزشکی و هرگونه اطلاعات شخصی.
@@ -703,25 +727,25 @@ export default function App() {
           </section>
 
           <section className="article page-break-inside-avoid">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۲ - عدم دور زدن پلتفرم (مهم)</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۲ - عدم دور زدن پلتفرم (مهم)</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               درمانگر متعهد می‌شود مراجعانی را که از طریق پناه معرفی شده‌اند، خارج از بستر همکاری با پناه پذیرش ننماید.
               درمانگر حق ندارد:
             </p>
-            <ul className="list-disc pr-5 space-y-1 mt-2 text-justify">
+            <ul className="list-disc pr-4 sm:pr-5 space-y-1 mt-1.5 text-right sm:text-justify">
               <li>شماره شخصی خود را برای هماهنگی جلسات خارج از فرآیند تعیین‌شده توسط پناه در اختیار مراجع قرار دهد، مگر در چارچوبی که پناه برای برگزاری جلسات تعیین کرده باشد.</li>
               <li>پرداخت هزینه جلسات را مستقیماً از مراجع دریافت نماید.</li>
               <li>مراجع را به ادامه جلسات خارج از همکاری با پناه دعوت کند.</li>
             </ul>
-            <p className="text-justify m-0 mt-2">
+            <p className="text-right sm:text-justify m-0 mt-2 leading-relaxed">
               این محدودیت تا <strong>۱۲ ماه پس از آخرین جلسه</strong> مراجع با درمانگر برقرار خواهد بود.
               در صورت اثبات تخلف، پناه حق فسخ قرارداد و مطالبه خسارت وارده را خواهد داشت.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۳ - کیفیت خدمات</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۳ - کیفیت خدمات</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه با هدف حفظ کیفیت خدمات، عملکرد درمانگران را به صورت مستمر ارزیابی می‌نماید.
               این ارزیابی می‌تواند بر اساس مواردی چون: میزان رضایت مراجعان، تعداد شکایات ثبت‌شده، رعایت اصول اخلاق حرفه‌ای، پایبندی به زمان جلسات، کیفیت پاسخگویی و همکاری با تیم پشتیبانی انجام شود.
               در صورت مشاهده افت محسوس کیفیت یا تخلفات حرفه‌ای، پناه می‌تواند اقدامات لازم از جمله تذکر، تعلیق یا قطع همکاری را مطابق ماده ۱۵ اعمال نماید.
@@ -729,8 +753,8 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۴ - رسیدگی به شکایات</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۴ - رسیدگی به شکایات</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               در صورت ثبت شکایت از سوی مراجع، پناه موضوع را بررسی خواهد کرد.
               درمانگر موظف است ظرف حداکثر ۵ روز کاری توضیحات خود را ارائه نماید.
               پناه پس از بررسی مستندات و در صورت لزوم اخذ توضیحات از طرفین، تصمیم مقتضی را اتخاذ خواهد نمود.
@@ -738,27 +762,27 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۵ و ۱۶ - تخلفات و ضمانت اجرا</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۵ و ۱۶ - تخلفات و ضمانت اجرا</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               تخلفاتی نظیر دریافت وجه خارج از پلتفرم، تلاش برای انتقال مراجع از پلتفرم، ارائه اطلاعات نادرست درباره مدارک یا سوابق، غیبت بدون اطلاع قبلی در جلسات، تأخیر مکرر، رفتار غیرحرفه‌ای با مراجع، نقض محرمانگی اطلاعات، تبلیغات شخصی برای جذب مراجعان پناه خارج از چارچوب همکاری، استفاده از الفاظ توهین‌آمیز، هرگونه تبعیض بر اساس جنسیت، قومیت، مذهب، معلولیت، درخواست هرگونه وجه اضافی از مراجع بدون اطلاع و تأیید پناه، انتشار اطلاعات یا محتوای مربوط به جلسات بدون مجوز قانونی یا رضایت معتبر تخلف محسوب می‌شوند.
             </p>
-            <p className="text-justify m-0 mt-2">
+            <p className="text-right sm:text-justify m-0 mt-2 leading-relaxed">
               در صورت وقوع تخلف، پناه می‌تواند اقدامات زیر را اعمال نماید:
               تذکر شفاهی، اخطار کتبی، تعلیق موقت همکاری، کسر مطالبات در حدودی که مطابق قانون و قرارداد قابل اعمال باشد و در صورت وجود خسارت مستند، فسخ قرارداد و مطالبه خسارات واردشده در صورت وجود مستندات و مطابق قوانین حاکم.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۷ - فسخ قرارداد</h2>
-            <p className="text-justify m-0">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۷ - فسخ قرارداد</h2>
+            <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه می‌تواند در مواردی چون: اثبات جعل مدارک، نقض محرمانگی اطلاعات، دریافت وجه خارج از پلتفرم، رفتار غیراخلاقی یا غیرحرفه‌ای، ارائه خدمات با کیفیت نامناسب پس از تذکر و فرصت اصلاح، صدور رأی قطعی مراجع ذیصلاح مبنی بر محرومیت از فعالیت حرفه‌ای، یا هرگونه اقدامی که به اعتبار پلتفرم آسیب جدی وارد نماید قرارداد را یکطرفه فسخ نماید.
               درمانگر نیز می‌تواند با اعلام کتبی حداقل ۳۰ روز قبل، قرارداد را فسخ نماید.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۸ - مسئولیت‌های پناه</h2>
-            <ul className="list-disc pr-5 space-y-1 text-justify">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۸ - مسئولیت‌های پناه</h2>
+            <ul className="list-disc pr-4 sm:pr-5 space-y-1 text-right sm:text-justify">
               <li>پناه متعهد می‌شود مراجعان را بر اساس ظرفیت و تخصص اعلام‌شده توسط درمانگر معرفی نماید.</li>
               <li>پناه مسئولیتی در قبال نتایج درمانی، تشخیص‌های بالینی یا تصمیمات حرفه‌ای درمانگر نخواهد داشت.</li>
               <li>پناه تضمین نمی‌کند که تعداد مشخصی مراجع در هر بازه زمانی به درمانگر معرفی شود. میزان مراجع به عواملی از جمله تقاضای بازار، تخصص، تعرفه و امتیاز درمانگر بستگی دارد.</li>
@@ -768,8 +792,8 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-base md:text-lg border-b border-slate-200 pb-1 mb-2">ماده ۱۹ تا ۲۶ - سایر مقررات و ضمائم</h2>
-            <ul className="list-disc pr-5 space-y-1.5 text-justify">
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۹ تا ۲۶ - سایر مقررات و ضمائم</h2>
+            <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 text-right sm:text-justify">
               <li><strong>مالکیت داده‌ها:</strong> کلیه اطلاعات مراجعانی که از طریق پلتفرم معرفی می‌شوند متعلق به پناه است. درمانگر حق ذخیره شماره مراجعین یا استفاده از این اطلاعات برای مقاصد شخصی/تبلیغاتی را ندارد.</li>
               <li><strong>فورس ماژور (قوه قاهره):</strong> در صورت بروز شرایط فوق‌العاده خارج از کنترل طرفین (مثل بلایای طبیعی یا قطع سراسری اینترنت)، تعهدات معلق می‌شود.</li>
               <li><strong>حل اختلاف:</strong> در صورت بروز هرگونه اختلاف، طرفین ابتدا تلاش خواهند کرد ظرف مدت ۳۰ روز از طریق مذاکره مستقیم به راه‌حل توافقی دست یابند. در غیر این صورت اختلاف به داور مرضی‌الطرفین (وکیل دادگستری با تجربه) ارجاع می‌شود.</li>
@@ -784,27 +808,27 @@ export default function App() {
         {/* =========================================
            بخش تاییدیه و امضای انتهای قرارداد
            ========================================= */}
-        <div className="page-break-inside-avoid confirmation bg-[#FBFBFA] border border-stone-200 p-6 rounded-xl mt-10 relative z-10">
-          <h3 className="text-[#0d9488] font-extrabold text-base md:text-lg m-0 mb-3 flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-[#0d9488] shrink-0" />
+        <div className="page-break-inside-avoid confirmation bg-[#FBFBFA] border border-stone-200 p-3.5 sm:p-6 rounded-xl mt-6 sm:mt-10 relative z-10">
+          <h3 className="text-[#0d9488] font-extrabold text-sm sm:text-base md:text-lg m-0 mb-2.5 sm:mb-3 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 text-[#0d9488] shrink-0" />
             <span>تأییدیه درمانگر</span>
           </h3>
-          <p className="text-justify text-stone-800 m-0 leading-relaxed font-semibold">
+          <p className="text-right sm:text-justify text-stone-800 m-0 leading-relaxed font-semibold text-xs sm:text-sm">
             اینجانب{" "}
-            <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[120px] px-1 bg-stone-50/50 rounded">
+            <span className="inline-block font-bold text-stone-900 border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[100px] max-w-full break-words px-1 bg-stone-50/50 rounded">
               {formData.name || "........................"}
             </span>{" "}
             با کد ملی{" "}
-            <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[120px] px-1 bg-stone-50/50 rounded">
+            <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-stone-50/50 rounded">
               {formData.nationalId || "........................"}
             </span>{" "}
             در تاریخ{" "}
-            <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[100px] px-1 bg-stone-50/50 rounded">
+            <span className="inline-block font-bold text-stone-900 font-mono border-b border-dashed border-stone-300 pb-0.5 text-center min-w-[90px] max-w-full break-all px-1 bg-stone-50/50 rounded">
               {formData.signDate || "........................"}
             </span>{" "}
             تأیید می‌نمایم که:
           </p>
-          <ol className="list-decimal pr-5 mt-3 space-y-1.5 text-xs md:text-sm text-stone-700 leading-relaxed font-medium">
+          <ol className="list-decimal pr-4 sm:pr-5 mt-2.5 sm:mt-3 space-y-1 sm:space-y-1.5 text-xs sm:text-sm text-stone-700 leading-relaxed font-medium">
             <li>تمامی مفاد این قرارداد را مطالعه و درک کرده‌ام.</li>
             <li>فرصت کافی برای مطالعه و مشورت داشته‌ام.</li>
             <li>هیچ اجبار یا فشاری برای امضای این قرارداد اعمال نشده است.</li>
@@ -814,15 +838,15 @@ export default function App() {
         </div>
 
         {/* پذیرش آیین‌نامه انضباطی */}
-        <div className="page-break-inside-avoid my-8 flex justify-center items-center gap-3 no-print">
-          <label className="flex items-center gap-3 cursor-pointer select-none bg-stone-50 border border-stone-200 hover:border-[#0d9488] hover:bg-[#0d9488]/5 py-3 px-6 rounded-xl transition-all shadow-sm">
+        <div className="page-break-inside-avoid my-6 sm:my-8 flex justify-center items-center gap-3 no-print px-1">
+          <label className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none bg-stone-50 border border-stone-200 hover:border-[#0d9488] hover:bg-[#0d9488]/5 py-2.5 px-3.5 sm:py-3 sm:px-6 rounded-xl transition-all shadow-sm max-w-full">
             <input
               type="checkbox"
               checked={acceptedDiscipline}
               onChange={(e) => setAcceptedDiscipline(e.target.checked)}
-              className="w-5 h-5 text-[#0d9488] border-stone-300 rounded focus:ring-[#0d9488]/30 cursor-pointer accent-[#0d9488]"
+              className="w-4 h-4 sm:w-5 sm:h-5 text-[#0d9488] border-stone-300 rounded focus:ring-[#0d9488]/30 cursor-pointer accent-[#0d9488] shrink-0"
             />
-            <span className="text-xs md:text-sm font-semibold text-stone-700">
+            <span className="text-xs sm:text-sm font-semibold text-stone-700 leading-snug sm:leading-normal">
               <a 
                 href="/discipline.html" 
                 target="_blank" 
@@ -869,6 +893,17 @@ export default function App() {
                     alt="امضا و اثر انگشت درمانگر به همراه تاریخ" 
                     className="max-h-40 object-contain rounded-lg"
                   />
+                  {/* نشانگر انیمیشنی تایید آپلود */}
+                  <motion.div 
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    className="no-print absolute -top-3 -right-3 bg-emerald-600 text-white rounded-full p-1.5 shadow-md flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold pointer-events-none"
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    <span className="text-[11px]">تصویر تایید شد</span>
+                  </motion.div>
+
                   {/* دکمه حذف تصویر */}
                   <button
                     type="button"
@@ -909,6 +944,38 @@ export default function App() {
                   </div>
                 </label>
               )}
+            </div>
+
+            {/* دکمه / باکس ثبت قرارداد زیر کادر آپلود عکس */}
+            <div className="no-print mt-5">
+              <button
+                type="submit"
+                id="mainSubmitBtn"
+                form="contractForm"
+                disabled={!isFormValid}
+                onClick={() => {
+                  if (!isFormValid) return;
+                  const form = document.getElementById('contractForm') as HTMLFormElement;
+                  if (form) {
+                    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                  }
+                }}
+                className={`w-full font-bold py-4 px-6 rounded-2xl transition-all duration-200 flex flex-col items-center justify-center gap-1 text-sm border ${
+                  isFormValid
+                    ? 'bg-[#0d9488] hover:bg-[#0b7a70] active:scale-[0.99] text-white shadow-md hover:shadow-lg border-[#0d9488]/20 cursor-pointer group'
+                    : 'bg-stone-200 text-stone-400 border-stone-300 cursor-not-allowed shadow-none'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <FileCheck className={`w-5 h-5 transition-transform ${isFormValid ? 'group-hover:scale-110' : ''}`} />
+                  <span className="tracking-wide">ثبت قرارداد</span>
+                </div>
+                {!isFormValid && (
+                  <span className="text-[11px] font-normal text-stone-400">
+                    (تکمیل تمام فیلدها و تصویر امضا الزامی است)
+                  </span>
+                )}
+              </button>
             </div>
           </div>
         </div>
