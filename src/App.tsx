@@ -5,10 +5,9 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import panahLogo from '../assets/images/panah_logo_light.webp';
 import { 
   Printer, 
-  Sparkles, 
-  Trash2, 
   Info, 
   Check, 
   ChevronDown, 
@@ -121,6 +120,7 @@ export default function App() {
       signDate: '۱۴۰۵/۰۵/۲۵',
     });
     setSignatureImage('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80"><path d="M20 50 Q 50 10, 80 50 T 140 50" fill="none" stroke="%230d9488" stroke-width="3"/></svg>');
+    setAcceptedDiscipline(true);
   };
 
   // پاک کردن اطلاعات فرم
@@ -138,9 +138,10 @@ export default function App() {
       signDate: '',
     });
     setSignatureImage(null);
+    setAcceptedDiscipline(false);
   };
 
-  // چک کردن کامل بودن تمامی اطلاعات فرم و تصویر امضا
+  // چک کردن کامل بودن تمامی اطلاعات فرم، تصویر امضا و پذیرش آیین‌نامه
   const isFormValid = Boolean(
     formData.name.trim() !== '' &&
     formData.fatherName.trim() !== '' &&
@@ -151,7 +152,8 @@ export default function App() {
     formData.sheba.trim().length === 24 &&
     formData.address.trim() !== '' &&
     formData.signDate.trim() !== '' &&
-    signatureImage !== null
+    signatureImage !== null &&
+    acceptedDiscipline === true
   );
 
   // تابع پرینت بومی مرورگر
@@ -195,16 +197,19 @@ export default function App() {
         <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-stone-200">
           <div className="flex items-center gap-3">
             <img 
-              src="/assets/images/panah_logo_light.webp" 
+              src={panahLogo} 
               alt="پناه | Panah" 
               className="h-[50px] sm:h-[60px] w-auto object-contain"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = '/assets/images/panah_logo_light.webp';
+              }}
             />
             <div>
               <p className="text-xs text-stone-500 m-0">سامانه قراردادهای پلتفرم پناه - ویرایش تعاملی و نسخه PDF</p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-xs font-semibold text-stone-600">نسخه ۱.۰.۴</div>
+            <div className="px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-xs font-semibold text-stone-600">نسخه ۱.۵.۰</div>
             <button
               onClick={handlePrint}
               className="flex items-center gap-2 bg-[#0d9488] hover:bg-[#0b7a70] text-white font-bold py-2 px-4 rounded-lg cursor-pointer shadow-lg shadow-teal-700/10 transition-all hover:-translate-y-0.5 active:translate-y-0 text-xs"
@@ -242,24 +247,6 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[#0d9488]" />
                     <h3 className="font-bold text-stone-900 text-sm">تکمیل مشخصات درمانگر</h3>
-                  </div>
-                  <div className="flex gap-2">
-                    <button 
-                      type="button"
-                      onClick={fillSampleData}
-                      className="flex items-center gap-1 text-xs font-semibold text-[#0d9488] bg-[#0d9488]/10 hover:bg-[#0d9488]/20 px-2.5 sm:px-3 py-1.5 rounded-lg cursor-pointer transition-all"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>تکمیل با اطلاعات تست</span>
-                    </button>
-                    <button 
-                      type="button"
-                      onClick={clearForm}
-                      className="flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 sm:px-3 py-1.5 rounded-lg cursor-pointer transition-all"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>پاک کردن فرم</span>
-                    </button>
                   </div>
                 </div>
 
@@ -433,18 +420,6 @@ export default function App() {
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-stone-100 flex justify-end gap-3">
-                  <button
-                    type="submit"
-                    id="submitBtn"
-                    disabled={!isFormValid}
-                    className={`font-bold py-2.5 px-6 rounded-xl transition-all text-xs ${
-                      isFormValid
-                        ? 'bg-[#0d9488] hover:bg-[#0b7a70] text-white shadow-md cursor-pointer'
-                        : 'bg-stone-200 text-stone-400 cursor-not-allowed border border-stone-300'
-                    }`}
-                  >
-                    ارسال قرارداد
-                  </button>
                   <button
                     type="button"
                     id="downloadPdfBtn"
@@ -972,7 +947,7 @@ export default function App() {
                 </div>
                 {!isFormValid && (
                   <span className="text-[11px] font-normal text-stone-400">
-                    (تکمیل تمام فیلدها و تصویر امضا الزامی است)
+                    (تکمیل تمام فیلدها، تصویر امضا و تیک پذیرش آیین‌نامه الزامی است)
                   </span>
                 )}
               </button>
