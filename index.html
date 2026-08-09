@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   </head>
   <body class="bg-[#f4f7f6] min-h-screen">
     <div id="root"></div>
@@ -18,8 +19,28 @@
       (function() {
         const SUPABASE_URL = 'https://acacyggmexbcbuggzwba.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjYWN5Z2dtZXhiY2J1Z2d6d2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDIxOTcsImV4cCI6MjEwMTY3ODE5N30.OKsIKwfIN7c9KhAfnUKhrntONeOWFNRANJ65HZnSNBc';
-        const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+        const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
+        // خواندن ایمیل و نام از لینک و پر کردن خودکار ورودی‌ها
+        window.addEventListener('DOMContentLoaded', () => {
+          const urlParams = new URLSearchParams(window.location.search);
+          if (urlParams.get('email') && document.getElementById('email')) {
+            document.getElementById('email').value = urlParams.get('email');
+          }
+          if (urlParams.get('name') && document.getElementById('full_name')) {
+            document.getElementById('full_name').value = urlParams.get('name');
+          }
+        });
+
+        // تبدیل عکس آپلود شده به متن برای ذخیره در دیتابیس
+        const toBase64 = file => new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = error => reject(error);
+        });
+
+        // ثبت فرم شما
         document.addEventListener('submit', async (e) => {
           const form = document.getElementById('contractForm') || e.target;
           if (form && (form.id === 'contractForm' || e.target === form)) {
@@ -30,34 +51,55 @@
               submitBtn.disabled = true;
             }
 
-            const fullNameEl = document.getElementById('full_name');
-            const nationalIdEl = document.getElementById('national_id');
-            const emailEl = document.getElementById('email');
-            const phoneEl = document.getElementById('phone');
-
-            const formData = {
-              full_name: fullNameEl ? fullNameEl.value : '',
-              national_id: nationalIdEl ? nationalIdEl.value : '',
-              email: emailEl ? emailEl.value : '',
-              phone: phoneEl ? phoneEl.value : '',
-              signature_data: 'ثبت شده در PDF'
-            };
-
-            if (supabaseClient) {
-              const { data, error } = await supabaseClient.from('contracts').insert([formData]);
-
-              if (error) {
-                alert('خطا در ارسال: ' + error.message);
-                if (submitBtn) {
-                  submitBtn.disabled = false;
-                  submitBtn.innerText = 'ارسال قرارداد';
-                }
-              } else {
-                alert('قرارداد با موفقیت برای ما ارسال شد.');
-                if (submitBtn) {
-                  submitBtn.innerText = 'ارسال شد';
-                }
+            try {
+              // دریافت عکس امضا/اثرانگشت
+              const fileInput = document.getElementById('signature_file');
+              const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+              let signatureBase64 = '';
+              if (file) {
+                signatureBase64 = await toBase64(file);
               }
+
+              const formData = {
+                full_name: document.getElementById('full_name')?.value || '',
+                national_id: document.getElementById('national_id')?.value || '',
+                email: document.getElementById('email')?.value || '',
+                phone: document.getElementById('phone')?.value || '',
+                signature_data: signatureBase64
+              };
+
+              if (supabase) {
+                const { data, error } = await supabase.from('contracts').insert([formData]);
+                if (error) throw error;
+              }
+
+              alert('قرارداد با موفقیت ثبت شد.');
+              if (submitBtn) {
+                submitBtn.innerText = 'ارسال شد';
+              }
+
+              // فعالسازی دکمه دانلود PDF اگر دارید
+              const pdfBtn = document.getElementById('downloadPdfBtn');
+              if (pdfBtn) {
+                pdfBtn.style.display = 'block';
+              }
+
+            } catch (err) {
+              alert('خطا در ثبت: ' + err.message);
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'ارسال قرارداد';
+              }
+            }
+          }
+        });
+
+        // دانلود PDF (در صورت وجود دکمه downloadPdfBtn)
+        document.addEventListener('click', (e) => {
+          const pdfBtn = document.getElementById('downloadPdfBtn');
+          if (pdfBtn && (e.target === pdfBtn || pdfBtn.contains(e.target))) {
+            if (window.html2pdf) {
+              window.html2pdf().from(document.body).save('Contract.pdf');
             }
           }
         });

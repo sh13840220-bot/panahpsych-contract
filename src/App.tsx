@@ -53,6 +53,7 @@ export default function App() {
     nationalId: '',
     systemId: '',
     phone: '',
+    email: '',
     address: '',
     sheba: '',
     signDate: '',
@@ -217,7 +218,7 @@ export default function App() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+              <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
                 <div className="flex items-center justify-between mb-4 pb-2 border-b border-stone-100">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[#0d9488]" />
@@ -225,6 +226,7 @@ export default function App() {
                   </div>
                   <div className="flex gap-2">
                     <button 
+                      type="button"
                       onClick={fillSampleData}
                       className="flex items-center gap-1 text-xs font-semibold text-[#0d9488] bg-[#0d9488]/10 hover:bg-[#0d9488]/20 px-3 py-1.5 rounded-lg cursor-pointer transition-all"
                     >
@@ -232,6 +234,7 @@ export default function App() {
                       <span>تکمیل با اطلاعات تست</span>
                     </button>
                     <button 
+                      type="button"
                       onClick={clearForm}
                       className="flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg cursor-pointer transition-all"
                     >
@@ -258,6 +261,7 @@ export default function App() {
                   <div className="md:col-span-2">
                     <label className="block text-xs text-stone-500 font-semibold mb-1">نام و نام خانوادگی درمانگر</label>
                     <input
+                      id="full_name"
                       type="text"
                       placeholder="مثال: دکتر مریم سجادی"
                       value={formData.name}
@@ -278,6 +282,7 @@ export default function App() {
                   <div>
                     <label className="block text-xs text-stone-500 font-semibold mb-1">کد ملی (۱۰ رقم)</label>
                     <input
+                      id="national_id"
                       type="text"
                       maxLength={10}
                       placeholder="مثال: 0018947253"
@@ -299,11 +304,23 @@ export default function App() {
                   <div>
                     <label className="block text-xs text-stone-500 font-semibold mb-1">شماره همراه</label>
                     <input
+                      id="phone"
                       type="text"
                       placeholder="مثال: 09123456789"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-center font-mono focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-stone-500 font-semibold mb-1">پست الکترونیکی (ایمیل)</label>
+                    <input
+                      id="email"
+                      type="email"
+                      placeholder="example@mail.com"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
                     />
                   </div>
                   <div>
@@ -314,10 +331,19 @@ export default function App() {
                       placeholder="مثال: 540120000000001234567890"
                       value={formData.sheba}
                       onChange={(e) => setFormData({ ...formData, sheba: sanitizeNumberInput(e.target.value) })}
-                      className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-center font-mono focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
+                      className={`w-full bg-stone-50 border rounded-lg px-3 py-2 text-xs text-center font-mono focus:outline-none font-semibold ${
+                        formData.sheba && formData.sheba.length !== 24
+                          ? 'border-red-500 text-red-600 focus:border-red-500 focus:ring-1 focus:ring-red-500/30'
+                          : 'border-stone-200 focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30'
+                      }`}
                     />
+                    {formData.sheba && formData.sheba.length !== 24 && (
+                      <p className="text-[11px] text-red-500 mt-1 font-sans text-right">
+                        شماره شبا باید دقیقاً ۲۴ رقم باشد (تعداد ارقام فعلی: {toPersianDigits(formData.sheba.length)})
+                      </p>
+                    )}
                   </div>
-                  <div className="md:col-span-3">
+                  <div className="md:col-span-2">
                     <label className="block text-xs text-stone-500 font-semibold mb-1">آدرس دقیق محل سکونت / کلینیک</label>
                     <input
                       type="text"
@@ -387,8 +413,25 @@ export default function App() {
                   </div>
                 </div>
 
+                <div className="mt-5 pt-4 border-t border-stone-100 flex justify-end gap-3">
+                  <button
+                    type="submit"
+                    id="submitBtn"
+                    className="bg-[#0d9488] hover:bg-[#0b7a70] text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all text-xs cursor-pointer"
+                  >
+                    ارسال قرارداد
+                  </button>
+                  <button
+                    type="button"
+                    id="downloadPdfBtn"
+                    style={{ display: 'none' }}
+                    className="bg-stone-800 hover:bg-stone-900 text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all text-xs cursor-pointer"
+                  >
+                    دانلود PDF
+                  </button>
+                </div>
 
-              </div>
+              </form>
             </motion.div>
           )}
         </AnimatePresence>
@@ -842,7 +885,9 @@ export default function App() {
               ) : (
                 <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer">
                   <input 
+                    id="signature_file"
                     type="file" 
+                    required
                     accept="image/*" 
                     onChange={handleFileChange} 
                     className="hidden" 
