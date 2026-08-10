@@ -491,8 +491,8 @@ export default function App() {
           </h3>
           <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-stone-700 leading-relaxed font-medium">
             <li><strong>موضوع:</strong> همکاری جهت ارائه خدمات مشاوره. پناه واسطه معرفی مراجع است و مسئولیت علمی و درمانی کاملاً با درمانگر است.</li>
-            <li><strong>مدت زمان:</strong> یک ساله (با قابلیت تمدید خودکار).</li>
-            <li><strong>امور مالی:</strong> کسر ۲۰٪ کمیسیون پناه + ۲٪ مالیات از مبلغ هر جلسه. تسویه تا دهم هر ماه انجام می‌شود.</li>
+            <li><strong>مدت زمان:</strong> مادام‌العمر.</li>
+            <li><strong>امور مالی:</strong> کسر ۲۲٪ کمیسیون پناه از مبلغ هر جلسه.</li>
             <li><strong>بستر برگزاری:</strong> تأمین محل کلینیک، لینک آنلاین یا خط تلفن بر عهده خود درمانگر است.</li>
             <li><strong>تعهدات کلیدی:</strong> حفظ محرمانگی کامل اطلاعات مراجعین، رعایت اخلاق حرفه‌ای، و اطلاع‌رسانی عدم حضور از ۴۸ ساعت قبل.</li>
             <li><strong>عدم دور زدن پلتفرم (بسیار مهم):</strong> درمانگر حق ندارد مراجعین پناه را خارج از پلتفرم پذیرش کند یا هزینه را مستقیماً دریافت نماید (محدودیت تا ۱۲ ماه پس از آخرین جلسه).</li>
@@ -595,8 +595,7 @@ export default function App() {
           <section className="article">
             <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۲ - مدت قرارداد</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
-              مدت این قرارداد یک سال شمسی از تاریخ امضا می‌باشد.
-              در صورتی که هیچ‌یک از طرفین تا ۳۰ روز پیش از پایان قرارداد، عدم تمایل خود به ادامه همکاری را اعلام نکند، قرارداد به صورت خودکار برای یک سال دیگر تمدید خواهد شد.
+              مدت این قرارداد مادام‌العمر از تاریخ امضا می‌باشد.
             </p>
           </section>
 
@@ -622,7 +621,7 @@ export default function App() {
           <section className="article">
             <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۵ - کمیسیون همکاری</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
-              حق‌الزحمه پناه بابت هر جلسه مشاوره معادل <strong>۲۰ درصد</strong> مبلغ اعلامی به مراجع می‌باشد.
+              حق‌الزحمه پناه بابت هر جلسه مشاوره معادل <strong>۲۲ درصد</strong> مبلغ اعلامی به مراجع می‌باشد.
               این مبلغ پیش از تسویه با درمانگر کسر خواهد شد.
             </p>
           </section>
@@ -630,8 +629,6 @@ export default function App() {
           <section className="article">
             <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۶ - نحوه تسویه حساب</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
-              پناه موظف است حداکثر تا روز پنجم هر ماه، گزارش مالی ماه قبل را برای درمانگر ارسال نماید.
-              تسویه حساب حداکثر تا روز دهم هر ماه انجام خواهد شد.
               پرداخت صرفاً به شماره شبای اعلام‌شده توسط درمانگر انجام می‌شود.
               در صورت اشتباه بودن اطلاعات بانکی، مسئولیتی متوجه پناه نخواهد بود.
             </p>
