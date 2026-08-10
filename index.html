@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/webp" href="/assets/images/panah_logo_light.webp" />
     <title>قرارداد همکاری پلتفرم پناه</title>
     <!-- وارد کردن فونت رسمی و زیبای وزیرمتن -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +18,19 @@
 
     <script>
       (function() {
+        // ترمیم خودکار نمایش لوگو در صورت عدم بارگذاری
+        window.addEventListener('error', function(e) {
+          if (e.target && e.target.tagName === 'IMG') {
+            const img = e.target;
+            if (img.src.includes('panah_logo') || img.alt.includes('پناه') || img.src.endsWith('.webp')) {
+              if (!img.dataset.retried) {
+                img.dataset.retried = 'true';
+                img.src = 'https://contract.panahpsych.ir/assets/images/panah_logo_light.webp';
+              }
+            }
+          }
+        }, true);
+
         const SUPABASE_URL = 'https://acacyggmexbcbuggzwba.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjYWN5Z2dtZXhiY2J1Z2d6d2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDIxOTcsImV4cCI6MjEwMTY3ODE5N30.OKsIKwfIN7c9KhAfnUKhrntONeOWFNRANJ65HZnSNBc';
         let supabase = null;
@@ -138,4 +152,3 @@
     </script>
   </body>
 </html>
-

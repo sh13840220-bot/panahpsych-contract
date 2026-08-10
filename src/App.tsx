@@ -5,7 +5,6 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import panahLogo from '../assets/images/panah_logo_light.webp';
 import { 
   Printer, 
   Info, 
@@ -196,14 +195,7 @@ export default function App() {
       <div className="no-print max-w-[900px] mx-auto mb-4 sm:mb-6">
         <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-stone-200">
           <div className="flex items-center gap-3">
-            <img 
-              src={panahLogo} 
-              alt="پناه | Panah" 
-              className="h-[50px] sm:h-[60px] w-auto object-contain"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = '/assets/images/panah_logo_light.webp';
-              }}
-            />
+            <img src="/panah_logo_light.webp" alt="پناه" style={{ width: '37.25px', height: '57.8px' }} />
             <div>
               <p className="text-xs text-stone-500 m-0">سامانه قراردادهای پلتفرم پناه - ویرایش تعاملی و نسخه PDF</p>
             </div>
@@ -636,15 +628,7 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۶ - مالیات</h2>
-            <p className="text-right sm:text-justify m-0 leading-relaxed">
-              مطابق قوانین مالیاتی، مبلغی معادل <strong>۲ درصد</strong> مبلغ هر جلسه به عنوان مالیات از سهم درمانگر کسر خواهد شد.
-              در صورت تغییر قوانین مالیاتی کشور، میزان کسورات مطابق قوانین جدید اصلاح خواهد شد.
-            </p>
-          </section>
-
-          <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۷ - نحوه تسویه حساب</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۶ - نحوه تسویه حساب</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه موظف است حداکثر تا روز پنجم هر ماه، گزارش مالی ماه قبل را برای درمانگر ارسال نماید.
               تسویه حساب حداکثر تا روز دهم هر ماه انجام خواهد شد.
@@ -654,7 +638,7 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۸ - محل و بستر ارائه خدمات</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۷ - محل و بستر ارائه خدمات</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه هیچ‌گونه تعهدی نسبت به تأمین موارد زیر ندارد و این موارد بر عهده درمانگر خواهد بود:
             </p>
@@ -669,7 +653,7 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۹ - مدارک درمانگر</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۸ - مدارک درمانگر</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               درمانگر اظهار می‌نماید که کلیه مدارک ارائه‌شده به پناه صحیح، معتبر و قانونی است.
               مسئولیت هرگونه جعل، ارائه اطلاعات خلاف واقع یا استفاده از مدارک فاقد اعتبار بر عهده درمانگر خواهد بود.
@@ -678,20 +662,20 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۰ - تعهدات درمانگر</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۹ - تعهدات درمانگر</h2>
             <ul className="list-decimal pr-4 sm:pr-5 space-y-1.5 text-right sm:text-justify font-medium">
-              <li>۱۰-۱. خدمات مشاوره و روان‌درمانی را مطابق اصول علمی، اخلاق حرفه‌ای و قوانین جاری کشور ارائه نماید.</li>
-              <li>۱۰-۲. در برخورد با مراجعان، احترام، بی‌طرفی، رازداری و شأن حرفه‌ای را رعایت کند.</li>
-              <li>۱۰-۳. از هرگونه رفتار توهین‌آمیز، تبعیض‌آمیز، تحقیرکننده یا خارج از چارچوب حرفه‌ای خودداری نماید.</li>
-              <li>۱۰-۴. اطلاعات مربوط به زمان‌بندی جلسات، هزینه‌ها و شرایط همکاری را بدون هماهنگی با پناه به مراجع تغییر ندهد.</li>
-              <li>۱۰-۵. در صورت عدم امکان برگزاری جلسه، در اولین فرصت ممکن موضوع را به پناه و مراجع اطلاع دهد.</li>
-              <li>۱۰-۶. اطلاعات تماس و مدارک حرفه‌ای خود را همواره به‌روز نگه دارد.</li>
-              <li>۱۰-۷. در صورت تعلیق یا لغو پروانه فعالیت، مراتب را حداکثر ظرف ۷۲ ساعت به پناه اطلاع دهد.</li>
+              <li>۹-۱. خدمات مشاوره و روان‌درمانی را مطابق اصول علمی، اخلاق حرفه‌ای و قوانین جاری کشور ارائه نماید.</li>
+              <li>۹-۲. در برخورد با مراجعان، احترام، بی‌طرفی، رازداری و شأن حرفه‌ای را رعایت کند.</li>
+              <li>۹-۳. از هرگونه رفتار توهین‌آمیز، تبعیض‌آمیز، تحقیرکننده یا خارج از چارچوب حرفه‌ای خودداری نماید.</li>
+              <li>۹-۴. اطلاعات مربوط به زمان‌بندی جلسات، هزینه‌ها و شرایط همکاری را بدون هماهنگی با پناه به مراجع تغییر ندهد.</li>
+              <li>۹-۵. در صورت عدم امکان برگزاری جلسه، در اولین فرصت ممکن موضوع را به پناه و مراجع اطلاع دهد.</li>
+              <li>۹-۶. اطلاعات تماس و مدارک حرفه‌ای خود را همواره به‌روز نگه دارد.</li>
+              <li>۹-۷. در صورت تعلیق یا لغو پروانه فعالیت، مراتب را حداکثر ظرف ۷۲ ساعت به پناه اطلاع دهد.</li>
             </ul>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۱ - محرمانگی اطلاعات</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۰ - محرمانگی اطلاعات</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               درمانگر متعهد است تمامی اطلاعات مربوط به مراجعان را محرمانه تلقی نماید.
               این اطلاعات شامل موارد زیر است اما محدود به آن نیست:
@@ -702,7 +686,7 @@ export default function App() {
           </section>
 
           <section className="article page-break-inside-avoid">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۲ - عدم دور زدن پلتفرم (مهم)</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۱ - عدم دور زدن پلتفرم (مهم)</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               درمانگر متعهد می‌شود مراجعانی را که از طریق پناه معرفی شده‌اند، خارج از بستر همکاری با پناه پذیرش ننماید.
               درمانگر حق ندارد:
@@ -719,16 +703,16 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۳ - کیفیت خدمات</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۲ - کیفیت خدمات</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه با هدف حفظ کیفیت خدمات، عملکرد درمانگران را به صورت مستمر ارزیابی می‌نماید.
               این ارزیابی می‌تواند بر اساس مواردی چون: میزان رضایت مراجعان، تعداد شکایات ثبت‌شده، رعایت اصول اخلاق حرفه‌ای، پایبندی به زمان جلسات، کیفیت پاسخگویی و همکاری با تیم پشتیبانی انجام شود.
-              در صورت مشاهده افت محسوس کیفیت یا تخلفات حرفه‌ای، پناه می‌تواند اقدامات لازم از جمله تذکر، تعلیق یا قطع همکاری را مطابق ماده ۱۵ اعمال نماید.
+              در صورت مشاهده افت محسوس کیفیت یا تخلفات حرفه‌ای، پناه می‌تواند اقدامات لازم از جمله تذکر، تعلیق یا قطع همکاری را مطابق ماده ۱۴ اعمال نماید.
             </p>
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۴ - رسیدگی به شکایات</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۳ - رسیدگی به شکایات</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               در صورت ثبت شکایت از سوی مراجع، پناه موضوع را بررسی خواهد کرد.
               درمانگر موظف است ظرف حداکثر ۵ روز کاری توضیحات خود را ارائه نماید.
@@ -737,7 +721,7 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۵ و ۱۶ - تخلفات و ضمانت اجرا</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۴ و ۱۵ - تخلفات و ضمانت اجرا</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               تخلفاتی نظیر دریافت وجه خارج از پلتفرم، تلاش برای انتقال مراجع از پلتفرم، ارائه اطلاعات نادرست درباره مدارک یا سوابق، غیبت بدون اطلاع قبلی در جلسات، تأخیر مکرر، رفتار غیرحرفه‌ای با مراجع، نقض محرمانگی اطلاعات، تبلیغات شخصی برای جذب مراجعان پناه خارج از چارچوب همکاری، استفاده از الفاظ توهین‌آمیز، هرگونه تبعیض بر اساس جنسیت، قومیت، مذهب، معلولیت، درخواست هرگونه وجه اضافی از مراجع بدون اطلاع و تأیید پناه، انتشار اطلاعات یا محتوای مربوط به جلسات بدون مجوز قانونی یا رضایت معتبر تخلف محسوب می‌شوند.
             </p>
@@ -748,7 +732,7 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۷ - فسخ قرارداد</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۶ - فسخ قرارداد</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               پناه می‌تواند در مواردی چون: اثبات جعل مدارک، نقض محرمانگی اطلاعات، دریافت وجه خارج از پلتفرم، رفتار غیراخلاقی یا غیرحرفه‌ای، ارائه خدمات با کیفیت نامناسب پس از تذکر و فرصت اصلاح، صدور رأی قطعی مراجع ذیصلاح مبنی بر محرومیت از فعالیت حرفه‌ای، یا هرگونه اقدامی که به اعتبار پلتفرم آسیب جدی وارد نماید قرارداد را یکطرفه فسخ نماید.
               درمانگر نیز می‌تواند با اعلام کتبی حداقل ۳۰ روز قبل، قرارداد را فسخ نماید.
@@ -756,7 +740,7 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۸ - مسئولیت‌های پناه</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۷ - مسئولیت‌های پناه</h2>
             <ul className="list-disc pr-4 sm:pr-5 space-y-1 text-right sm:text-justify">
               <li>پناه متعهد می‌شود مراجعان را بر اساس ظرفیت و تخصص اعلام‌شده توسط درمانگر معرفی نماید.</li>
               <li>پناه مسئولیتی در قبال نتایج درمانی، تشخیص‌های بالینی یا تصمیمات حرفه‌ای درمانگر نخواهد داشت.</li>
@@ -767,14 +751,14 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۹ تا ۲۶ - سایر مقررات و ضمائم</h2>
+            <h2 className="text-teal-700 font-extrabold text-sm sm:text-base md:text-lg border-b border-slate-200 pb-1 mb-1.5 sm:mb-2">ماده ۱۸ تا ۲۵ - سایر مقررات و ضمائم</h2>
             <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 text-right sm:text-justify">
               <li><strong>مالکیت داده‌ها:</strong> کلیه اطلاعات مراجعانی که از طریق پلتفرم معرفی می‌شوند متعلق به پناه است. درمانگر حق ذخیره شماره مراجعین یا استفاده از این اطلاعات برای مقاصد شخصی/تبلیغاتی را ندارد.</li>
               <li><strong>فورس ماژور (قوه قاهره):</strong> در صورت بروز شرایط فوق‌العاده خارج از کنترل طرفین (مثل بلایای طبیعی یا قطع سراسری اینترنت)، تعهدات معلق می‌شود.</li>
               <li><strong>حل اختلاف:</strong> در صورت بروز هرگونه اختلاف، طرفین ابتدا تلاش خواهند کرد ظرف مدت ۳۰ روز از طریق مذاکره مستقیم به راه‌حل توافقی دست یابند. در غیر این صورت اختلاف به داور مرضی‌الطرفین (وکیل دادگستری با تجربه) ارجاع می‌شود.</li>
               <li><strong>تغییرات قرارداد:</strong> هرگونه تغییر صرفاً با موافقت کتبی طرفین و الحاقیه معتبر است. پناه می‌تواند آیین‌نامه‌ها را با اطلاع ۱۵ روزه قبلی اصلاح کند.</li>
               <li><strong>انتقال قرارداد:</strong> انتقال قرارداد به شخص ثالث توسط درمانگر ممنوع است. پناه مجاز به انتقال حقوق در صورت فروش یا واگذاری مالکیت پلتفرم می‌باشد.</li>
-              <li><strong>نسخ قرارداد:</strong> این قرارداد در ۲۶ ماده و ۴ پیوست تنظیم گردیده است که هر دو نسخه حکم واحد را دارند.</li>
+              <li><strong>نسخ قرارداد:</strong> این قرارداد در ۲۵ ماده و ۴ پیوست تنظیم گردیده است که هر دو نسخه حکم واحد را دارند.</li>
             </ul>
           </section>
 
