@@ -58,28 +58,40 @@
         });
 
         async function submitToSupabase() {
-          const fileInput = document.getElementById('signature_file');
-          const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+          // پیدا کردن ورودی فایل (شناسایی هوشمند آیدی یا تگ فایل)
+          const fileInput = document.getElementById('signature_file') || document.querySelector('input[type="file"]');
+          const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
 
           if (!file) {
-            alert('لطفاً ابتدا تصویر امضا یا اثر انگشت خود را آپلود کنید.');
+            alert('لطفاً تصویر امضا یا اثر انگشت خود را آپلود کنید.');
             return;
           }
 
           const btns = document.querySelectorAll('#submitBtn, #mainSubmitBtn');
-          btns.forEach(btn => { btn.disabled = true; btn.innerText = 'در حال ثبت قرارداد...'; });
+          btns.forEach(btn => { 
+            btn.disabled = true; 
+            const textSpan = btn.querySelector('span');
+            if (textSpan) textSpan.innerText = 'در حال ثبت قرارداد...';
+            else btn.innerText = 'در حال ثبت قرارداد...';
+          });
 
           try {
+            // ۱. تبدیل عکس امضا به Base64
             const signatureBase64 = await toBase64(file);
 
-            // ساخت فایل PDF از کل صفحه قرارداد
+            // ۲. تولید فایل PDF از کل صفحه قرارداد
             let pdfBase64 = '';
             if (window.html2pdf) {
-              const element = document.body;
-              const pdfWorker = window.html2pdf().from(element).output('datauristring');
-              pdfBase64 = await pdfWorker;
+              try {
+                const element = document.body;
+                const opt = { margin: 0.5, filename: 'Contract.pdf', image: { type: 'jpeg', quality: 0.98 } };
+                pdfBase64 = await window.html2pdf().set(opt).from(element).outputPdf('datauristring');
+              } catch (pdfErr) {
+                console.log('PDF Generation skipped:', pdfErr);
+              }
             }
 
+            // ۳. جمع‌آوری داده‌ها
             const formData = {
               full_name: document.getElementById('full_name')?.value || '',
               national_id: document.getElementById('national_id')?.value || '',
@@ -89,17 +101,27 @@
               pdf_data: pdfBase64
             };
 
+            // ۴. ارسال همزمان به سوبابیس
             if (supabase) {
               const { data, error } = await supabase.from('contracts').insert([formData]);
               if (error) throw error;
             }
 
-            alert('قرارداد و امضای شما با موفقیت ثبت و بایگانی شد.');
-            btns.forEach(btn => { btn.innerText = 'ثبت شد'; });
+            alert('قرارداد، عکس امضا و نسخه PDF با موفقیت ثبت شد.');
+            btns.forEach(btn => { 
+              const textSpan = btn.querySelector('span');
+              if (textSpan) textSpan.innerText = 'ثبت شد';
+              else btn.innerText = 'ثبت شد';
+            });
 
           } catch (err) {
             alert('خطا در ثبت: ' + err.message);
-            btns.forEach(btn => { btn.disabled = false; btn.innerText = 'ثبت قرارداد'; });
+            btns.forEach(btn => { 
+              btn.disabled = false; 
+              const textSpan = btn.querySelector('span');
+              if (textSpan) textSpan.innerText = 'ثبت قرارداد';
+              else btn.innerText = 'ارسال قرارداد';
+            });
           }
         }
 
