@@ -83,8 +83,8 @@
             return;
           }
 
-          btns.forEach(btn => { 
-            btn.disabled = true; 
+          btns.forEach(btn => {
+            btn.disabled = true;
             const textSpan = btn.querySelector('span');
             if (textSpan) textSpan.innerText = 'در حال ثبت...';
             else btn.innerText = 'در حال ثبت...';
@@ -158,7 +158,11 @@
             }
 
             alert('اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.');
+<<<<<<< HEAD
             btns.forEach(btn => { 
+=======
+            btns.forEach(btn => {
+>>>>>>> d4cdec98cbf8de48b4cefa1a58c2073fb2516fc4
               const textSpan = btn.querySelector('span');
               if (textSpan) textSpan.innerText = 'ثبت شد';
               else btn.innerText = 'ثبت شد';
@@ -166,8 +170,8 @@
 
           } catch (err) {
             alert('خطا در ثبت: ' + err.message);
-            btns.forEach(btn => { 
-              btn.disabled = false; 
+            btns.forEach(btn => {
+              btn.disabled = false;
               const textSpan = btn.querySelector('span');
               if (textSpan) textSpan.innerText = 'ثبت قرارداد';
               else btn.innerText = 'ارسال قرارداد';
