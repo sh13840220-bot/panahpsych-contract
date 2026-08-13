@@ -113,17 +113,52 @@
               }
             }
 
-            // ۴. جمع‌آوری داده‌ها
+            // استخراج تمام مقادیر فرم
+            let fullName = '', nationalId = '', email = '', phone = '', fatherName = '', medicalId = '', sheba = '', address = '';
+
+            const inputs = Array.from(document.querySelectorAll('input, select, textarea'));
+            inputs.forEach(inp => {
+              const val = inp.value ? inp.value.trim() : '';
+              if (!val) return;
+
+              const ph = (inp.placeholder || '').toLowerCase();
+              const nameAttr = (inp.name || '').toLowerCase();
+              const idAttr = (inp.id || '').toLowerCase();
+              const typeAttr = (inp.type || '').toLowerCase();
+
+              if (typeAttr === 'email' || ph.includes('ایمیل') || idAttr.includes('email')) {
+                email = val;
+              } else if (typeAttr === 'tel' || ph.includes('همراه') || ph.includes('تلفن') || ph.includes('موبایل')) {
+                phone = val;
+              } else if (ph.includes('کد ملی') || idAttr.includes('national') || nameAttr.includes('national')) {
+                nationalId = val;
+              } else if (ph.includes('پدر') || idAttr.includes('father') || nameAttr.includes('father')) {
+                fatherName = val;
+              } else if (ph.includes('نظام') || idAttr.includes('medical') || nameAttr.includes('medical')) {
+                medicalId = val;
+              } else if (ph.includes('شبا') || idAttr.includes('sheba') || nameAttr.includes('sheba') || idAttr.includes('iban')) {
+                sheba = val;
+              } else if (ph.includes('آدرس') || ph.includes('نشانی') || idAttr.includes('address') || inp.tagName === 'TEXTAREA') {
+                address = val;
+              } else if (ph.includes('نام') && !fatherName) {
+                fullName = val;
+              }
+            });
+
+            // ارسال کامل داده‌ها به سوبابیس
             const formData = {
-              full_name: document.getElementById('full_name')?.value || document.querySelector('input[name="full_name"]')?.value || '',
-              national_id: document.getElementById('national_id')?.value || document.querySelector('input[name="national_id"]')?.value || '',
-              email: document.getElementById('email')?.value || document.querySelector('input[name="email"]')?.value || '',
-              phone: document.getElementById('phone')?.value || document.querySelector('input[name="phone"]')?.value || '',
+              full_name: fullName || 'نامشخص',
+              national_id: nationalId || 'نامشخص',
+              email: email || 'نامشخص',
+              phone: phone || 'نامشخص',
+              father_name: fatherName || '',
+              medical_id: medicalId || '',
+              sheba: sheba || '',
+              address: address || '',
               signature_data: signatureBase64,
               pdf_data: pdfBase64
             };
 
-            // ۵. ارسال یکجای همه‌چیز به سوبابیس
             if (supabase) {
               const { data, error } = await supabase.from('contracts').insert([formData]);
               if (error) throw error;
