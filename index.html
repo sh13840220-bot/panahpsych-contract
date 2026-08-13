@@ -58,33 +58,23 @@
         });
 
         async function submitToSupabase() {
-          const btns = document.querySelectorAll('#submitBtn, #mainSubmitBtn');
+          const btns = document.querySelectorAll('#submitBtn, #mainSubmitBtn, button[type="submit"]');
+
+          // ۱. گرفتن عکس امضا مستقیم از فایل آپلود شده یا پیش‌نمایش
           let signatureBase64 = '';
-
-          // ۱. خواندن خودکار عکس امضا از پیش‌نمایش داخل صفحه
-          const allImages = document.querySelectorAll('img');
-          for (let img of allImages) {
-            if (img.src && (img.src.startsWith('data:image') || img.src.startsWith('blob:'))) {
-              if (img.src.startsWith('data:image')) {
-                signatureBase64 = img.src;
-                break;
-              } else if (img.src.startsWith('blob:')) {
-                try {
-                  const blobRes = await fetch(img.src);
-                  const blob = await blobRes.blob();
-                  signatureBase64 = await toBase64(blob);
-                  break;
-                } catch(e) {}
-              }
-            }
-          }
-
-          // ۲. اگر از پیش‌نمایش پیدا نشد، از کادر فایل بخوان
-          if (!signatureBase64) {
-            const fileInput = document.getElementById('signature_file') || document.querySelector('input[type="file"]');
-            const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
-            if (file) {
-              signatureBase64 = await toBase64(file);
+          const fileInput = document.querySelector('input[type="file"]');
+          if (fileInput && fileInput.files && fileInput.files[0]) {
+            signatureBase64 = await toBase64(fileInput.files[0]);
+          } else {
+            const previewImg = document.querySelector('img[src^="data:image"]') || document.querySelector('img[src^="blob:"]');
+            if (previewImg && previewImg.src.startsWith('data:image')) {
+              signatureBase64 = previewImg.src;
+            } else if (previewImg && previewImg.src.startsWith('blob:')) {
+              try {
+                const res = await fetch(previewImg.src);
+                const blob = await res.blob();
+                signatureBase64 = await toBase64(blob);
+              } catch(e) {}
             }
           }
 
@@ -93,59 +83,61 @@
             return;
           }
 
-          btns.forEach(btn => { 
-            btn.disabled = true; 
+          btns.forEach(btn => {
+            btn.disabled = true;
             const textSpan = btn.querySelector('span');
-            if (textSpan) textSpan.innerText = 'در حال ثبت قرارداد...';
-            else btn.innerText = 'در حال ثبت قرارداد...';
+            if (textSpan) textSpan.innerText = 'در حال ثبت...';
+            else btn.innerText = 'در حال ثبت...';
           });
 
           try {
-            // ۳. تولید فایل PDF از کل صفحه قرارداد
+            // ۲. استخراج دقیق تمام مقادیر ورودی بر اساس نوع و مکان
+            const allInputs = Array.from(document.querySelectorAll('input, textarea, select'));
+            const getVal = (selector) => {
+              const el = document.querySelector(selector);
+              return el ? el.value.trim() : '';
+            };
+
+            // یافتن هوشمند مقادیر
+            let fullName = getVal('#full_name') || getVal('input[name="full_name"]');
+            let email = getVal('#email') || getVal('input[type="email"]');
+            let phone = getVal('#phone') || getVal('input[type="tel"]');
+            let nationalId = getVal('#national_id') || getVal('input[name="national_id"]');
+            let fatherName = getVal('#father_name') || getVal('input[name="father_name"]');
+            let medicalId = getVal('#medical_id') || getVal('input[name="medical_id"]');
+            let sheba = getVal('#sheba') || getVal('input[name="sheba"]');
+            let address = getVal('#address') || getVal('textarea');
+
+            // اگر از طریق Selector پیدا نشد، به ترتیب کادرها بخوان
+            if (!fullName || !email) {
+              allInputs.forEach(inp => {
+                const val = inp.value ? inp.value.trim() : '';
+                if (!val) return;
+                const ph = (inp.placeholder || '').toLowerCase();
+                const type = (inp.type || '').toLowerCase();
+
+                if (type === 'email' || ph.includes('ایمیل')) email = val;
+                else if (type === 'tel' || ph.includes('همراه') || ph.includes('09')) phone = val;
+                else if (ph.includes('کد ملی') || ph.includes('۱۰ رقم')) nationalId = val;
+                else if (ph.includes('پدر')) fatherName = val;
+                else if (ph.includes('نظام')) medicalId = val;
+                else if (ph.includes('شبا') || ph.includes('ir')) sheba = val;
+                else if (ph.includes('آدرس') || inp.tagName === 'TEXTAREA') address = val;
+                else if (ph.includes('نام') && !fullName) fullName = val;
+              });
+            }
+
+            // ۳. ساخت فایل PDF
             let pdfBase64 = '';
             if (window.html2pdf) {
               try {
                 const element = document.body;
-                const opt = { margin: 0.5, filename: 'Contract.pdf', image: { type: 'jpeg', quality: 0.98 } };
-                pdfBase64 = await window.html2pdf().set(opt).from(element).outputPdf('datauristring');
-              } catch (pdfErr) {
-                console.log('PDF Generation skipped:', pdfErr);
-              }
+                const opt = { margin: 10, filename: 'Contract.pdf', image: { type: 'jpeg', quality: 0.8 } };
+                pdfBase64 = await window.html2pdf().set(opt).from(element).output('datauristring');
+              } catch (pdfErr) {}
             }
 
-            // استخراج تمام مقادیر فرم
-            let fullName = '', nationalId = '', email = '', phone = '', fatherName = '', medicalId = '', sheba = '', address = '';
-
-            const inputs = Array.from(document.querySelectorAll('input, select, textarea'));
-            inputs.forEach(inp => {
-              const val = inp.value ? inp.value.trim() : '';
-              if (!val) return;
-
-              const ph = (inp.placeholder || '').toLowerCase();
-              const nameAttr = (inp.name || '').toLowerCase();
-              const idAttr = (inp.id || '').toLowerCase();
-              const typeAttr = (inp.type || '').toLowerCase();
-
-              if (typeAttr === 'email' || ph.includes('ایمیل') || idAttr.includes('email')) {
-                email = val;
-              } else if (typeAttr === 'tel' || ph.includes('همراه') || ph.includes('تلفن') || ph.includes('موبایل')) {
-                phone = val;
-              } else if (ph.includes('کد ملی') || idAttr.includes('national') || nameAttr.includes('national')) {
-                nationalId = val;
-              } else if (ph.includes('پدر') || idAttr.includes('father') || nameAttr.includes('father')) {
-                fatherName = val;
-              } else if (ph.includes('نظام') || idAttr.includes('medical') || nameAttr.includes('medical')) {
-                medicalId = val;
-              } else if (ph.includes('شبا') || idAttr.includes('sheba') || nameAttr.includes('sheba') || idAttr.includes('iban')) {
-                sheba = val;
-              } else if (ph.includes('آدرس') || ph.includes('نشانی') || idAttr.includes('address') || inp.tagName === 'TEXTAREA') {
-                address = val;
-              } else if (ph.includes('نام') && !fatherName) {
-                fullName = val;
-              }
-            });
-
-            // ارسال کامل داده‌ها به سوبابیس
+            // ۴. ساخت شیء داده نهایی
             const formData = {
               full_name: fullName || 'نامشخص',
               national_id: nationalId || 'نامشخص',
@@ -159,13 +151,14 @@
               pdf_data: pdfBase64
             };
 
+            // ۵. ارسال به Supabase
             if (supabase) {
               const { data, error } = await supabase.from('contracts').insert([formData]);
               if (error) throw error;
             }
 
-            alert('قرارداد، عکس امضا و نسخه PDF با موفقیت ثبت شد.');
-            btns.forEach(btn => { 
+            alert('اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.');
+            btns.forEach(btn => {
               const textSpan = btn.querySelector('span');
               if (textSpan) textSpan.innerText = 'ثبت شد';
               else btn.innerText = 'ثبت شد';
@@ -173,8 +166,8 @@
 
           } catch (err) {
             alert('خطا در ثبت: ' + err.message);
-            btns.forEach(btn => { 
-              btn.disabled = false; 
+            btns.forEach(btn => {
+              btn.disabled = false;
               const textSpan = btn.querySelector('span');
               if (textSpan) textSpan.innerText = 'ثبت قرارداد';
               else btn.innerText = 'ارسال قرارداد';
