@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { contractCall, type VerifiedInvite } from './contractApi';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Printer, 
@@ -43,16 +44,18 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-export default function App() {
+export default function App({ invite }: { invite: VerifiedInvite }) {
+  const inFlight = useRef(false);
+  const [submitStatus, setSubmitStatus] = useState<"idle" | "saving" | "done" | "error">("idle");
   // مشخصات درمانگر
   const [formData, setFormData] = useState({
     gender: 'خانم/آقای',
-    name: '',
+    name: invite.name,
     fatherName: '',
     nationalId: '',
     systemId: '',
     phone: '',
-    email: '',
+    email: invite.email,
     address: '',
     sheba: '',
     signDate: '',
@@ -72,8 +75,9 @@ export default function App() {
 
   // منطق آپلود عکس امضا
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (inFlight.current || submitStatus === "done") return;
     const file = e.target.files?.[0];
-    if (file) {
+    if (file && ["image/png", "image/jpeg"].includes(file.type) && file.size <= 1000000) {
       const reader = new FileReader();
       reader.onload = (event) => {
         setSignatureImage(event.target?.result as string);
@@ -94,8 +98,9 @@ export default function App() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
+    if (inFlight.current || submitStatus === 'done') return;
     const file = e.dataTransfer.files?.[0];
-    if (file) {
+    if (file && ["image/png", "image/jpeg"].includes(file.type) && file.size <= 1000000) {
       const reader = new FileReader();
       reader.onload = (event) => {
         setSignatureImage(event.target?.result as string);
@@ -104,44 +109,9 @@ export default function App() {
     }
   };
 
-  // پر کردن فرم با اطلاعات نمونه جهت تست آسان پرینت و PDF
-  const fillSampleData = () => {
-    setFormData({
-      gender: 'خانم',
-      name: 'دکتر مریم سجادی',
-      fatherName: 'امیرحسین',
-      nationalId: '0018947253',
-      systemId: '45129-ر',
-      phone: '09123456789',
-      email: 'sajjadi@example.com',
-      address: 'تهران، خیابان ولیعصر، بالاتر از میدان ونک، کوچه شریفی، پلاک ۱۲، واحد ۴',
-      sheba: '540120000000001234567890',
-      signDate: '۱۴۰۵/۰۵/۲۵',
-    });
-    setSignatureImage('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80"><path d="M20 50 Q 50 10, 80 50 T 140 50" fill="none" stroke="%230d9488" stroke-width="3"/></svg>');
-    setAcceptedDiscipline(true);
-  };
-
-  // پاک کردن اطلاعات فرم
-  const clearForm = () => {
-    setFormData({
-      gender: 'خانم/آقای',
-      name: '',
-      fatherName: '',
-      nationalId: '',
-      systemId: '',
-      phone: '',
-      email: '',
-      address: '',
-      sheba: '',
-      signDate: '',
-    });
-    setSignatureImage(null);
-    setAcceptedDiscipline(false);
-  };
-
   // چک کردن کامل بودن تمامی اطلاعات فرم، تصویر امضا و پذیرش آیین‌نامه
   const isFormValid = Boolean(
+    ["خانم", "آقا"].includes(formData.gender) &&
     formData.name.trim() !== '' &&
     formData.fatherName.trim() !== '' &&
     formData.nationalId.trim().length === 10 &&
@@ -154,6 +124,24 @@ export default function App() {
     signatureImage !== null &&
     acceptedDiscipline === true
   );
+
+  async function submitContract(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isFormValid || !signatureImage || inFlight.current || submitStatus === 'done') return;
+    inFlight.current = true;
+    setSubmitStatus('saving');
+    try {
+      await contractCall('sign', {
+        session: invite.session, version: invite.version, consent: acceptedDiscipline,
+        address: formData.address, gender: formData.gender, sign_date: toEnglishDigits(formData.signDate),
+        father_name: formData.fatherName, national_id: toEnglishDigits(formData.nationalId),
+        phone: toEnglishDigits(formData.phone), medical_id: formData.systemId,
+        sheba: toEnglishDigits(formData.sheba), signature_data: signatureImage,
+      });
+      setSubmitStatus('done');
+    } catch { setSubmitStatus('error'); }
+    finally { inFlight.current = false; }
+  }
 
   // تابع پرینت بومی مرورگر
   const handlePrint = () => {
@@ -234,7 +222,7 @@ export default function App() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-stone-200">
+              <form id="contractForm" onSubmit={submitContract} aria-busy={submitStatus === "saving"} inert={submitStatus === "saving" || submitStatus === "done"} className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-stone-200">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-stone-100">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[#0d9488]" />
@@ -263,7 +251,7 @@ export default function App() {
                       type="text"
                       placeholder="مثال: دکتر مریم سجادی"
                       value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      readOnly
                       className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
                     />
                   </div>
@@ -317,7 +305,7 @@ export default function App() {
                       type="email"
                       placeholder="example@mail.com"
                       value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      readOnly
                       className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
                     />
                   </div>
@@ -800,6 +788,7 @@ export default function App() {
               type="checkbox"
               checked={acceptedDiscipline}
               onChange={(e) => setAcceptedDiscipline(e.target.checked)}
+              disabled={submitStatus === "saving" || submitStatus === "done"}
               className="w-4 h-4 sm:w-5 sm:h-5 text-[#0d9488] border-stone-300 rounded focus:ring-[#0d9488]/30 cursor-pointer accent-[#0d9488] shrink-0"
             />
             <span className="text-xs sm:text-sm font-semibold text-stone-700 leading-snug sm:leading-normal">
@@ -863,6 +852,7 @@ export default function App() {
                   {/* دکمه حذف تصویر */}
                   <button
                     type="button"
+                    disabled={submitStatus === "saving" || submitStatus === "done"}
                     onClick={(e) => {
                       e.stopPropagation();
                       setSignatureImage(null);
@@ -908,14 +898,7 @@ export default function App() {
                 type="submit"
                 id="mainSubmitBtn"
                 form="contractForm"
-                disabled={!isFormValid}
-                onClick={() => {
-                  if (!isFormValid) return;
-                  const form = document.getElementById('contractForm') as HTMLFormElement;
-                  if (form) {
-                    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-                  }
-                }}
+                disabled={!isFormValid || submitStatus === "saving" || submitStatus === "done"}
                 className={`w-full font-bold py-4 px-6 rounded-2xl transition-all duration-200 flex flex-col items-center justify-center gap-1 text-sm border ${
                   isFormValid
                     ? 'bg-[#0d9488] hover:bg-[#0b7a70] active:scale-[0.99] text-white shadow-md hover:shadow-lg border-[#0d9488]/20 cursor-pointer group'
@@ -924,7 +907,7 @@ export default function App() {
               >
                 <div className="flex items-center gap-2.5">
                   <FileCheck className={`w-5 h-5 transition-transform ${isFormValid ? 'group-hover:scale-110' : ''}`} />
-                  <span className="tracking-wide">ثبت قرارداد</span>
+                  <span className="tracking-wide">{submitStatus === "saving" ? "در حال ثبت…" : submitStatus === "done" ? "قرارداد ثبت شد" : "ثبت قرارداد"}</span>
                 </div>
                 {!isFormValid && (
                   <span className="text-[11px] font-normal text-stone-400">
@@ -932,6 +915,7 @@ export default function App() {
                   </span>
                 )}
               </button>
+              <p role="status">{submitStatus === "error" ? "ثبت قرارداد تأیید نشد. اگر نشست منقضی شده، از لینک ایمیل دوباره وارد شوید." : submitStatus === "done" ? "امضا ثبت شد. این پیام به معنی فعال شدن پنل نیست." : ""}</p>
             </div>
           </div>
         </div>
