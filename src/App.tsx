@@ -47,12 +47,12 @@ export default function App() {
   // مشخصات درمانگر
   const [formData, setFormData] = useState({
     gender: 'خانم/آقای',
-    name: '',
+    name: new URLSearchParams(location.search).get('name') || '',
     fatherName: '',
     nationalId: '',
     systemId: '',
     phone: '',
-    email: '',
+    email: new URLSearchParams(location.search).get('email') || '',
     address: '',
     sheba: '',
     signDate: '',
@@ -226,8 +226,9 @@ export default function App() {
 
         {/* پنل تکمیل مشخصات */}
         <AnimatePresence>
-          {showAssistant && (
+          {(
             <motion.div 
+              hidden={!showAssistant}
               initial={{ opacity: 0, height: 0, marginTop: 0 }}
               animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
@@ -272,6 +273,7 @@ export default function App() {
                     <input
                       type="text"
                       placeholder="مثال: امیرحسین"
+                      id="father_name"
                       value={formData.fatherName}
                       onChange={(e) => setFormData({ ...formData, fatherName: e.target.value })}
                       className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
@@ -294,6 +296,7 @@ export default function App() {
                     <input
                       type="text"
                       placeholder="مثال: 45129-ر (یا بنویسید ندارد)"
+                      id="medical_id"
                       value={formData.systemId}
                       onChange={(e) => setFormData({ ...formData, systemId: e.target.value })}
                       className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-center focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
@@ -327,6 +330,7 @@ export default function App() {
                       type="text"
                       maxLength={24}
                       placeholder="مثال: 540120000000001234567890"
+                      id="sheba"
                       value={formData.sheba}
                       onChange={(e) => setFormData({ ...formData, sheba: sanitizeNumberInput(e.target.value) })}
                       className={`w-full bg-stone-50 border rounded-lg px-3 py-2 text-xs text-center font-mono focus:outline-none font-semibold ${
@@ -346,6 +350,7 @@ export default function App() {
                     <input
                       type="text"
                       placeholder="مثال: تهران، خیابان ولیعصر، بالاتر از میدان ونک، کوچه شریفی، پلاک ۱۲، واحد ۴"
+                      id="address"
                       value={formData.address}
                       onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                       className="w-full bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#0d9488] focus:ring-1 focus:ring-[#0d9488]/30 font-semibold"
@@ -909,13 +914,7 @@ export default function App() {
                 id="mainSubmitBtn"
                 form="contractForm"
                 disabled={!isFormValid}
-                onClick={() => {
-                  if (!isFormValid) return;
-                  const form = document.getElementById('contractForm') as HTMLFormElement;
-                  if (form) {
-                    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-                  }
-                }}
+
                 className={`w-full font-bold py-4 px-6 rounded-2xl transition-all duration-200 flex flex-col items-center justify-center gap-1 text-sm border ${
                   isFormValid
                     ? 'bg-[#0d9488] hover:bg-[#0b7a70] active:scale-[0.99] text-white shadow-md hover:shadow-lg border-[#0d9488]/20 cursor-pointer group'
