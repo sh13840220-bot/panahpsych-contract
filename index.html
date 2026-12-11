@@ -125,8 +125,27 @@
             let pdfBase64 = '';
             if (window.html2pdf) {
               try {
-                const element = document.body;
-                const opt = { margin: 10, filename: 'Contract.pdf', image: { type: 'jpeg', quality: 0.8 } };
+                const element = document.querySelector('main.print-container');
+                await document.fonts.ready;
+                const opt = {
+                  margin: 10,
+                  filename: 'Contract.pdf',
+                  image: { type: 'jpeg', quality: 0.8 },
+                  html2canvas: {
+                    scale: 1.25,
+                    windowWidth: 960,
+                    useCORS: true,
+                    onclone(doc) {
+                      const style = doc.createElement('style');
+                      style.textContent = [
+                        'html,body,.html2pdf__container,.html2pdf__container * {color:#222!important;background:#fff!important;border-color:#ddd!important;box-shadow:none!important;text-shadow:none!important}',
+                        '.html2pdf__container .no-print {display:none!important}',
+                        '.html2pdf__container main {overflow:visible!important}'
+                      ].join(' ');
+                      doc.head.appendChild(style);
+                    }
+                  }
+                };
                 pdfBase64 = await window.html2pdf().set(opt).from(element).output('datauristring');
               } catch (pdfErr) {}
             }
