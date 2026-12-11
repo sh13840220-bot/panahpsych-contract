@@ -148,7 +148,7 @@
             // ۵. ارسال به Supabase
             if (!supabase) throw new Error("ارتباط با سرویس ثبت برقرار نشد. صفحه را دوباره باز کنید.");
             {
-              const { data, error } = await supabase.from('contracts').insert([formData]);
+              const { data, error } = await supabase.rpc('submit_invited_contract', { invitation: new URLSearchParams(location.search).get('invite'), payload: formData });
               if (error) throw error;
             }
 
