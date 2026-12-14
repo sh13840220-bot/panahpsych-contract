@@ -1,0 +1,170 @@
+/* ==========================================================================
+   PANAH Design System — Theme-Independent Scale & Semantic Tokens
+   Byte-identical across panahpsych-landing, panahpsych-app, panahpsych-contract.
+   Color values live in each repository's src/styles/palette.css.
+   ========================================================================== */
+
+:root {
+  /* 8pt Spacing Scale */
+  --pnh-space-1: 4px;
+  --pnh-space-2: 8px;
+  --pnh-space-3: 12px;
+  --pnh-space-4: 16px;
+  --pnh-space-6: 24px;
+  --pnh-space-8: 32px;
+  --pnh-space-12: 48px;
+  --pnh-space-16: 64px;
+  --pnh-space-24: 96px;
+
+  /* Border Radii (Japandi soft rounded geometry) */
+  --pnh-radius-sm: 12px;
+  --pnh-radius-md: 16px;
+  --pnh-radius-lg: 24px;
+  --pnh-radius-xl: 32px;
+  --pnh-radius-pill: 9999px;
+
+  /* Diffuse Soft Shadows (2 levels only) */
+  --pnh-shadow-sm: 0 4px 16px -4px rgba(32, 48, 30, 0.06), 0 1px 3px rgba(32, 48, 30, 0.04);
+  --pnh-shadow-md: 0 14px 36px -10px rgba(32, 48, 30, 0.1), 0 4px 12px -2px rgba(32, 48, 30, 0.05);
+
+  /* Accessible Focus Ring */
+  --pnh-focus-width: 2px;
+  --pnh-focus-offset: 2px;
+
+  /* Typography Scale (AbarLow / AbarMid) */
+  --pnh-font-body: 'AbarLow', 'AbarMid', sans-serif;
+  --pnh-font-display: 'AbarMid', 'AbarLow', sans-serif;
+  --pnh-text-xs: 0.75rem;      /* 12px */
+  --pnh-text-sm: 0.875rem;     /* 14px */
+  --pnh-text-base: 1rem;       /* 16px */
+  --pnh-text-lg: 1.125rem;     /* 18px */
+  --pnh-text-xl: 1.25rem;      /* 20px */
+  --pnh-text-2xl: clamp(1.375rem, 2.5vw, 1.75rem);
+  --pnh-text-3xl: clamp(1.625rem, 3.8vw, 2.5rem);
+  --pnh-leading-body: 1.85;
+  --pnh-leading-snug: 1.5;
+
+  /* Motion (fade, opacity, blur, gentle slide — never bounce/elastic) */
+  --pnh-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pnh-duration-fast: 150ms;
+  --pnh-duration-base: 250ms;
+  --pnh-duration-slow: 400ms;
+
+  /* Z-index Scale */
+  --pnh-z-sticky: 40;
+  --pnh-z-header: 100;
+  --pnh-z-overlay: 200;
+  --pnh-z-modal: 300;
+  --pnh-z-toast: 400;
+
+  /* Subtle Glassmorphism Blur */
+  --pnh-glass-blur: 10px;
+}
+
+/* Re-evaluate semantic aliases on both root and theme-scoped elements */
+:root,
+.dark,
+body.dark-mode,
+.light-theme {
+  --pnh-glass-bg: color-mix(in srgb, var(--bg-card) 82%, transparent);
+
+  /* Semantic Aliases pointing to repo palette.css variables */
+  --pnh-bg: var(--bg-main);
+  --pnh-bg-subtle: var(--bg-secondary, var(--bg-main));
+  --pnh-surface: var(--bg-card);
+  --pnh-surface-elevated: var(--bg-light, var(--header-bg, var(--bg-card)));
+  --pnh-surface-muted: var(--bg-card-2, var(--icon-bg, var(--bg-card)));
+  --pnh-text: var(--text-primary);
+  --pnh-text-muted: var(--text-muted-strong, var(--text-secondary));
+  --pnh-border: var(--border-glass);
+  --pnh-divider: var(--divider, var(--border-glass));
+  --pnh-primary: var(--color-primary);
+  --pnh-primary-strong: var(--color-primary-dark);
+  --pnh-primary-text: var(--primary-text-accessible, var(--color-primary-dark));
+  --pnh-accent: var(--color-accent);
+  --pnh-accent-strong: var(--accent-strong, var(--color-accent-dark));
+  --pnh-btn-bg: var(--btn-primary-bg);
+  --pnh-btn-text: var(--btn-primary-text-accessible, var(--btn-primary-text));
+
+  /* Muted State Aliases (derived in palette.css with safe light fallbacks) */
+  --pnh-success: var(--state-success, #2D5A3C);
+  --pnh-success-bg: var(--state-success-bg, #E3ECE2);
+  --pnh-success-border: var(--state-success-border, #7D8B70);
+
+  --pnh-warning: var(--state-warning, #745329);
+  --pnh-warning-bg: var(--state-warning-bg, #EFE7DB);
+  --pnh-warning-border: var(--state-warning-border, #9B8056);
+
+  --pnh-error: var(--state-error, #8C3B35);
+  --pnh-error-bg: var(--state-error-bg, #F3E5E3);
+  --pnh-error-border: var(--state-error-border, #B57B75);
+
+  --pnh-info: var(--state-info, #3D5558);
+  --pnh-info-bg: var(--state-info-bg, #E2EAEB);
+  --pnh-info-border: var(--state-info-border, #7B9497);
+}
+
+@theme inline {
+  --font-sans: 'AbarLow', 'AbarMid', sans-serif;
+  --font-display: 'AbarMid', 'AbarLow', sans-serif;
+
+  --color-canvas: var(--pnh-bg);
+  --color-canvas-subtle: var(--pnh-bg-subtle);
+  --color-surface: var(--pnh-surface);
+  --color-surface-elevated: var(--pnh-surface-elevated);
+  --color-surface-muted: var(--pnh-surface-muted);
+  --color-ink: var(--pnh-text);
+  --color-muted: var(--pnh-text-muted);
+  --color-border-subtle: var(--pnh-border);
+  --color-brand: var(--pnh-primary);
+  --color-brand-strong: var(--pnh-primary-strong);
+  --color-brand-text: var(--pnh-primary-text);
+  --color-earth: var(--pnh-accent);
+  --color-earth-strong: var(--pnh-accent-strong);
+  --color-btn-bg: var(--pnh-btn-bg);
+  --color-btn-text: var(--pnh-btn-text);
+
+  --color-success: var(--pnh-success);
+  --color-success-bg: var(--pnh-success-bg);
+  --color-warning: var(--pnh-warning);
+  --color-warning-bg: var(--pnh-warning-bg);
+  --color-error: var(--pnh-error);
+  --color-error-bg: var(--pnh-error-bg);
+  --color-info: var(--pnh-info);
+  --color-info-bg: var(--pnh-info-bg);
+
+  --radius-sm: var(--pnh-radius-sm);
+  --radius-md: var(--pnh-radius-md);
+  --radius-lg: var(--pnh-radius-lg);
+  --radius-xl: var(--pnh-radius-xl);
+  --radius-pill: var(--pnh-radius-pill);
+
+  --shadow-soft-sm: var(--pnh-shadow-sm);
+  --shadow-soft-md: var(--pnh-shadow-md);
+}
+
+/* Global accessible focus ring helper */
+.pnh-focus-ring:focus-visible {
+  outline: var(--pnh-focus-width) solid var(--pnh-primary-strong);
+  outline-offset: var(--pnh-focus-offset);
+}
+
+/* Subtle glass surface utility */
+.pnh-glass {
+  background-color: var(--pnh-glass-bg);
+  backdrop-filter: blur(var(--pnh-glass-blur));
+  -webkit-backdrop-filter: blur(var(--pnh-glass-blur));
+  border: 1px solid var(--pnh-border);
+  box-shadow: var(--pnh-shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

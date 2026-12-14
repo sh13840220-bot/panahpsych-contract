@@ -1,0 +1,50 @@
+/* ==========================================================================
+   PANAH Contract Portal — Light Brand Palette (Decision 1)
+   Unified onto PANAH's Japandi olive/earth light palette.
+   Print/PDF rules remain strict black-and-white inside @media print.
+   ========================================================================== */
+
+:root {
+  --bg-main: #E2E4DD;
+  --bg-secondary: #D7DCD4;
+  --bg-light: #ECEEE9;
+  --bg-card: #F3F4F0;
+  --bg-card-2: #DDE1DA;
+
+  --color-primary: #7D8B70;
+  --color-primary-dark: #20301E;
+  --color-accent: #7F634A;
+  --color-accent-dark: #7F634A;
+
+  --text-primary: #20301E;
+  --text-secondary: #4E554C;
+  --text-muted-strong: #4E554C;
+  --primary-text-accessible: #4F5B45;
+  --accent-strong: #6A523C;
+
+  --border-glass: #C5CBC3;
+  --divider: #C5CBC3;
+  --header-bg: #ECEEE9;
+  --icon-bg: #DDE1DA;
+
+  --btn-primary-bg: #20301E;
+  --btn-primary-text: #F3F4F0;
+  --btn-primary-text-accessible: #F3F4F0;
+
+  /* Derived Muted State Tokens */
+  --state-success: #2D5A3C;
+  --state-success-bg: #E3ECE2;
+  --state-success-border: #7D8B70;
+
+  --state-warning: #745329;
+  --state-warning-bg: #EFE7DB;
+  --state-warning-border: #9B8056;
+
+  --state-error: #8C3B35;
+  --state-error-bg: #F3E5E3;
+  --state-error-border: #B57B75;
+
+  --state-info: #3D5558;
+  --state-info-bg: #E2EAEB;
+  --state-info-border: #7B9497;
+}

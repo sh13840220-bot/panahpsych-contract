@@ -24,6 +24,7 @@
 - Provide rollback instructions and never claim successful implementation without directly observed verification evidence.
 
 ## Design System
+- **Brand Tokens & Typography**: `AbarLow`/`AbarMid` Persian RTL fonts with shared `src/styles/tokens.css` and `src/styles/palette.css` (Light screen palette: `#E2E4DD`/`#F3F4F0`/`#7D8B70`/`#20301E`/`#7F634A`; formal black-and-white A4 `@media print` & PDF export layout preserved).
 - Inspect the existing contract portal UI and design system in the repository; when available locally, review `PANAH_DESIGN_LANGUAGE_v1.0.md` and `PANAH_LOGO_BRIEF_v1.0.md` as design references subject to verification against the live product. **Do not assume that local design reference files are accessible to Remote Agents.**
 - Preserve Persian RTL typography, print/PDF layout fidelity, spacing, colors, visual identity, accessibility, and mobile/desktop responsiveness.
 - Do not redesign unrelated components.
