@@ -189,7 +189,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--pnh-bg)] py-4 sm:py-6 px-2.5 sm:px-4 md:px-8 text-[var(--pnh-text)] dir-rtl select-text">
+    <div className="min-h-screen print:min-h-0 bg-[var(--pnh-bg)] print:bg-white py-4 sm:py-6 px-2.5 sm:px-4 md:px-8 print:p-0 text-[var(--pnh-text)] print:text-black dir-rtl select-text">
       
       {/* هدر بالایی و کنترل پنل - در پرینت پنهان می‌شود */}
       <div className="no-print max-w-[900px] mx-auto mb-4 sm:mb-6">
