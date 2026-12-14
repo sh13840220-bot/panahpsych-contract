@@ -1,17 +1,91 @@
 @import "tailwindcss";
+@import "./styles/palette.css";
+@import "./styles/tokens.css";
 
-@theme {
-  --font-sans: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-primary: #0d9488;
-  --color-secondary: #0b7a70;
-  --color-bg-light: #F2F1ED;
-  --color-text-dark: #111827;
+@font-face {
+  font-family: 'AbarLow';
+  src: url('/fonts/AbarLow-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarLow';
+  src: url('/fonts/AbarLow-SemiBold.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarLow';
+  src: url('/fonts/AbarLow-Bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarLow';
+  src: url('/fonts/AbarLow-ExtraBold.woff') format('woff');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarLow';
+  src: url('/fonts/AbarLow-Black.woff') format('woff');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarMid';
+  src: url('/fonts/AbarMid-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarMid';
+  src: url('/fonts/AbarMid-SemiBold.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarMid';
+  src: url('/fonts/AbarMid-Bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarMid';
+  src: url('/fonts/AbarMid-ExtraBold.woff') format('woff');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AbarMid';
+  src: url('/fonts/AbarMid-Black.woff') format('woff');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
 }
 
 body {
-  font-family: "Vazirmatn", sans-serif;
-  background-color: #F2F1ED;
-  color: #111827;
+  font-family: 'AbarLow', 'AbarMid', sans-serif;
+  background-color: var(--pnh-bg);
+  color: var(--pnh-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -23,19 +97,19 @@ body {
 
 /* خط‌چین‌های مشخصات طرفین */
 .blank-field {
-  border-bottom: 2px dashed #0d9488;
+  border-bottom: 2px dashed var(--pnh-primary);
   display: inline-block;
   min-width: 120px;
   text-align: center;
   font-weight: 600;
-  color: #111827;
+  color: var(--pnh-text);
   padding: 0 4px;
   transition: all 0.2s;
 }
 
 .blank-field:empty::before {
   content: "................................";
-  color: #9CA3AF;
+  color: var(--pnh-text-muted);
   font-weight: normal;
 }
 
@@ -47,8 +121,8 @@ body {
   transform: translate(-50%, -50%) rotate(-45deg);
   font-size: 140px;
   font-weight: 900;
-  color: #0d9488;
-  opacity: 0.03;
+  color: var(--pnh-primary-strong);
+  opacity: 0.035;
   pointer-events: none;
   user-select: none;
   letter-spacing: 0.1em;
@@ -107,19 +181,28 @@ body {
 
   .watermark {
     opacity: 0.015 !important;
+    color: #000000 !important;
+  }
+
+  .article h2,
+  .summary-box h3,
+  .parties-box h3,
+  .confirmation h3 {
+    color: #000000 !important;
+    border-bottom-color: #cccccc !important;
   }
 }
 
-/* استایل‌های برندینگ و تم رنگی پناه */
+/* استایل‌های برندینگ و تم رنگی پناه روی صفحه */
 .article h2,
 .summary-box h3,
 .parties-box h3,
 .confirmation h3 {
-  color: #0d9488 !important;
+  color: var(--pnh-primary-strong);
 }
 
 .article h2 {
-  border-bottom-color: #E2E1DC !important; /* رنگ حاشیه گرم */
+  border-bottom-color: var(--pnh-border);
 }
 
 @page {
