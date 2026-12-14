@@ -2,6 +2,7 @@ import React from 'react';
 import { cn } from './cn';
 
 export interface CardProps {
+  key?: React.Key;
   as?: 'div' | 'section' | 'article' | 'aside';
   variant?: 'surface' | 'glass' | 'subtle';
   interactive?: boolean;

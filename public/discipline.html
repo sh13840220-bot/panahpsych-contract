@@ -5,23 +5,50 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>آیین‌نامه انضباطی درمانگران پناه</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700&display=swap');
+        @font-face {
+            font-family: 'AbarLow';
+            src: url('/fonts/AbarLow-Regular.woff') format('woff');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'AbarLow';
+            src: url('/fonts/AbarLow-SemiBold.woff') format('woff');
+            font-weight: 600;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'AbarLow';
+            src: url('/fonts/AbarLow-Bold.woff') format('woff');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'AbarMid';
+            src: url('/fonts/AbarMid-Bold.woff') format('woff');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
 
         :root {
-            --primary-color: #0d9488;
-            --secondary-color: #0b7a70;
-            --background-color: #f2f1ed;
-            --card-background: #ffffff;
-            --text-color: #1f2937;
-            --light-text-color: #4b5563;
-            --border-color: #e5e7eb;
-            --level1-color: #fbbf24; /* زرد */
-            --level2-color: #f97316; /* نارنجی */
-            --level3-color: #ef4444; /* قرمز */
+            --primary-color: #20301E;
+            --secondary-color: #55624A;
+            --background-color: #E2E4DD;
+            --card-background: #F3F4F0;
+            --text-color: #20301E;
+            --light-text-color: #465343;
+            --border-color: rgba(32, 48, 30, 0.16);
+            --level1-color: #8A6B3F;
+            --level2-color: #7F634A;
+            --level3-color: #8C3B35;
         }
 
         body {
-            font-family: 'Vazirmatn', sans-serif;
+            font-family: 'AbarLow', system-ui, sans-serif;
             background-color: var(--background-color);
             color: var(--text-color);
             line-height: 1.8;
@@ -36,9 +63,9 @@
             margin: 40px auto;
             background-color: var(--card-background);
             padding: 40px;
-            border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(0, 0, 0, 0.05);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(32, 48, 30, 0.06);
+            border: 1px solid var(--border-color);
         }
 
         header {
@@ -49,6 +76,7 @@
         }
 
         h1 {
+            font-family: 'AbarMid', 'AbarLow', sans-serif;
             color: var(--primary-color);
             font-size: 1.8em;
             font-weight: 700;
@@ -64,27 +92,27 @@
         }
 
         .intro {
-            background-color: #f0fdfa;
-            border-right: 5px solid var(--primary-color);
+            background-color: #E8ECE3;
+            border-right: 5px solid #55624A;
             padding: 15px 20px;
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 1.05em;
             margin-bottom: 40px;
-            color: #0f766e;
+            color: #20301E;
             font-weight: 500;
         }
 
         .summary-box {
-            background-color: #fffbeb;
-            border: 1px solid #fde68a;
-            border-right: 5px solid #f59e0b;
+            background-color: #EFECE4;
+            border: 1px solid rgba(127, 99, 74, 0.28);
+            border-right: 5px solid #7F634A;
             padding: 20px;
             margin-bottom: 40px;
-            border-radius: 8px;
+            border-radius: 12px;
         }
 
         .summary-box h2 {
-            color: #b45309;
+            color: #614935;
             margin-top: 0;
             font-size: 1.3em;
             font-weight: 700;
@@ -95,6 +123,7 @@
         }
 
         h2.chapter-title {
+            font-family: 'AbarMid', 'AbarLow', sans-serif;
             font-size: 1.4em;
             font-weight: 700;
             color: var(--primary-color);
@@ -120,23 +149,23 @@
         .violation-level {
             padding: 20px;
             margin-bottom: 20px;
-            border-radius: 12px;
+            border-radius: 14px;
             border-right-width: 5px;
             border-right-style: solid;
         }
 
-        .level-1 { border-color: var(--level1-color); background-color: #fffdf5; }
-        .level-2 { border-color: var(--level2-color); background-color: #fffaf0; }
-        .level-3 { border-color: var(--level3-color); background-color: #fef2f2; }
+        .level-1 { border-color: var(--level1-color); background-color: #F5F1E7; }
+        .level-2 { border-color: var(--level2-color); background-color: #F2ECE6; }
+        .level-3 { border-color: var(--level3-color); background-color: #F4EAE8; }
 
         .violation-level h3 {
             margin-top: 0;
             font-size: 1.2em;
             font-weight: 700;
         }
-        .level-1 h3 { color: #b45309; }
-        .level-2 h3 { color: #c2410c; }
-        .level-3 h3 { color: #b91c1c; }
+        .level-1 h3 { color: #6E532E; }
+        .level-2 h3 { color: #614935; }
+        .level-3 h3 { color: #752E29; }
         
         .action-title {
             font-weight: 700;
@@ -158,10 +187,10 @@
         /* دکمه بازگشت برای تجربه بهتر مراجعین غیرچاپی */
         .back-btn {
             display: inline-block;
-            background-color: var(--primary-color);
-            color: white;
+            background-color: #20301E;
+            color: #F8F5EF;
             padding: 10px 20px;
-            border-radius: 8px;
+            border-radius: 999px;
             text-decoration: none;
             font-weight: bold;
             font-size: 0.9em;
@@ -169,7 +198,7 @@
             transition: all 0.2s;
         }
         .back-btn:hover {
-            background-color: var(--secondary-color);
+            background-color: #2D422A;
             transform: translateY(-1px);
         }
 
