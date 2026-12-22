@@ -70,20 +70,21 @@ function Correction({ticket}:{ticket:string}){
  changes[k]=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(v)})
  }else{
  if(!v?.trim()){show('لطفاً همه موارد مشخص‌شده را کامل کنید.');return}
+ if(k==='ایمیل'&&!/^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$/i.test(v.trim())){show('لطفاً نشانی معتبر ایمیل را وارد کنید.');return}
  changes[k]=v.trim()
  }
  }
  await rpc('partner_fix_v2',{ticket,changes})
  set(null);show('اصلاحات ثبت شد. درخواست شما برای بررسی مجدد به مدیریت پناه برگشت.')
  history.replaceState(null,'','/')
- }catch{show('ثبت انجام نشد. اعتبار لینک و نوع فایل‌ها را بررسی کنید.')}finally{lock(false)}
+ }catch{show(form.fields.includes('ایمیل')?'نشانی باید معتبر و با ایمیل قبلی متفاوت باشد. اعتبار لینک را نیز بررسی کنید.':'ثبت انجام نشد. اعتبار لینک و نوع فایل‌ها را بررسی کنید.')}finally{lock(false)}
  }
  return <main dir="rtl" style={{maxWidth:580,margin:'4vh auto',padding:24,lineHeight:2,background:'#F8F5EF',color:'#20301E',borderRadius:18}}>
  <img src="/panah_logo_light.webp" width="48" alt="پناه"/><h1 className="font-bold text-xl my-4">اصلاح درخواست همکاری</h1>
  {form&&<form onSubmit={save}><p className="whitespace-pre-wrap">{form.note}</p>
  <p className="my-4 text-sm">فقط اطلاعات زیر را دوباره وارد کنید. بقیه اطلاعات شما حفظ می‌شود. این لینک تنها یک‌بار قابل استفاده است.</p>
  {form.fields.map(k=><label key={k} className="block my-4 font-bold">{k}
- {fileField(k)?<><small> · JPG، PNG یا PDF تا ۳ مگابایت</small><input type="file" accept=".jpg,.jpeg,.png,.pdf" className="block w-full" name={k} required/></>:<textarea className="block w-full border p-2 rounded-xl bg-white" dir="auto" name={k} rows={2} maxLength={4000} required/>}</label>)}
+ {fileField(k)?<><small> · JPG، PNG یا PDF تا ۳ مگابایت</small><input type="file" accept=".jpg,.jpeg,.png,.pdf" className="block w-full" name={k} required/></>:k==='ایمیل'?<input type="email" name={k} required dir="ltr" maxLength={254} autoComplete="email" className="block w-full border p-2 rounded-xl bg-white"/>:<textarea className="block w-full border p-2 rounded-xl bg-white" dir="auto" name={k} rows={2} maxLength={4000} required/>}</label>)}
  <button disabled={busy} type="submit" className="bg-[#20301E] text-white rounded-xl py-3 px-5">ثبت اصلاحات و ارسال برای بررسی</button></form>}
  <p role="status">{status}</p></main>
 }
