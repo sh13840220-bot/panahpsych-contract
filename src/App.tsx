@@ -43,7 +43,65 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-export default function App() {
+type Terms={postal:string,version:string,starts:string,start:string,end:string}
+async function rpc(name:string,args:object){
+ const api=(window as any).panahContractRpc
+ if(!api)throw Error('offline')
+ const {data,error}=await api(name,args)
+ if(error||!data)throw Error('invalid')
+ return data
+}
+function Correction({ticket}:{ticket:string}){
+ const [form,set]=useState<{fields:string[],note:string}|null>(null)
+ const [status,show]=useState('در حال بررسی لینک…')
+ const [busy,lock]=useState(false)
+ React.useEffect(()=>{rpc('partner_fix_v2',{ticket}).then(data=>{set(data);show('')}).catch(()=>show('این لینک نامعتبر، استفاده‌شده یا منقضی است.'))},[ticket])
+ const fileField=(k:string)=>['تصویر کارت ملی','آپلود پروانه فعالیت','آپلود رزومه','تصویر امضای قرارداد'].includes(k)
+ async function save(e:React.FormEvent<HTMLFormElement>){
+ e.preventDefault();e.stopPropagation()
+ if(!form||busy)return
+ const values=new FormData(e.currentTarget),changes:Record<string,string>={}
+ lock(true);show('در حال ثبت…')
+ try{
+ for(const k of form.fields){
+ const v=values.get(k)
+ if(v instanceof File){
+ if(!v.size||v.size>3100000||!['application/pdf','image/png','image/jpeg'].includes(v.type)){show('هر فایل باید PNG، JPG یا PDF و حداکثر ۳ مگابایت باشد.');return}
+ changes[k]=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(v)})
+ }else{
+ if(!v?.trim()){show('لطفاً همه موارد مشخص‌شده را کامل کنید.');return}
+ changes[k]=v.trim()
+ }
+ }
+ await rpc('partner_fix_v2',{ticket,changes})
+ set(null);show('اصلاحات ثبت شد. درخواست شما برای بررسی مجدد به مدیریت پناه برگشت.')
+ history.replaceState(null,'','/')
+ }catch{show('ثبت انجام نشد. اعتبار لینک و نوع فایل‌ها را بررسی کنید.')}finally{lock(false)}
+ }
+ return <main dir="rtl" style={{maxWidth:580,margin:'4vh auto',padding:24,lineHeight:2,background:'#F8F5EF',color:'#20301E',borderRadius:18}}>
+ <img src="/panah_logo_light.webp" width="48" alt="پناه"/><h1 className="font-bold text-xl my-4">اصلاح درخواست همکاری</h1>
+ {form&&<form onSubmit={save}><p className="whitespace-pre-wrap">{form.note}</p>
+ <p className="my-4 text-sm">فقط اطلاعات زیر را دوباره وارد کنید. بقیه اطلاعات شما حفظ می‌شود. این لینک تنها یک‌بار قابل استفاده است.</p>
+ {form.fields.map(k=><label key={k} className="block my-4 font-bold">{k}
+ {fileField(k)?<><small> · JPG، PNG یا PDF تا ۳ مگابایت</small><input type="file" accept=".jpg,.jpeg,.png,.pdf" className="block w-full" name={k} required/></>:<textarea className="block w-full border p-2 rounded-xl bg-white" dir="auto" name={k} rows={2} maxLength={4000} required/>}</label>)}
+ <button disabled={busy} type="submit" className="bg-[#20301E] text-white rounded-xl py-3 px-5">ثبت اصلاحات و ارسال برای بررسی</button></form>}
+ <p role="status">{status}</p></main>
+}
+export default function App(){
+ const fix=new URLSearchParams(location.hash.slice(1)).get('fix')
+ const ticket=new URLSearchParams(location.search).get('invite')
+ const [terms,set]=useState<Terms|null>(null)
+ const [notice,show]=useState('در حال بررسی دعوت‌نامه…')
+ React.useEffect(()=>{
+ if(fix)return
+ if(!ticket){show('برای مشاهده و امضای قرارداد از لینک اختصاصی دعوت‌نامه استفاده کنید.');return}
+ rpc('partner_terms_v2',{ticket}).then(set).catch(()=>show('بررسی دعوت‌نامه ممکن نشد. اتصال اینترنت و اعتبار لینک را بررسی کنید.'))
+ },[ticket,fix])
+ if(fix)return <Correction ticket={fix}/>
+ if(!terms)return <main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main>
+ return <Contract terms={terms}/>
+}
+function Contract({terms}:{terms:Terms}) {
   // مشخصات درمانگر
   const [formData, setFormData] = useState({
     gender: 'خانم/آقای',
@@ -55,7 +113,7 @@ export default function App() {
     email: new URLSearchParams(location.search).get('email') || '',
     address: '',
     sheba: '',
-    signDate: '',
+    signDate: toPersianDigits(terms.start),
   });
 
   // وضعیت نمایش راهنمای پرینت
@@ -116,7 +174,7 @@ export default function App() {
       email: 'sajjadi@example.com',
       address: 'تهران، خیابان ولیعصر، بالاتر از میدان ونک، کوچه شریفی، پلاک ۱۲، واحد ۴',
       sheba: '540120000000001234567890',
-      signDate: '۱۴۰۵/۰۵/۲۵',
+      signDate: toPersianDigits(terms.start),
     });
     setSignatureImage('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80"><path d="M20 50 Q 50 10, 80 50 T 140 50" fill="none" stroke="%2320301E" stroke-width="3"/></svg>');
     setAcceptedDiscipline(true);
@@ -134,7 +192,7 @@ export default function App() {
       email: '',
       address: '',
       sheba: '',
-      signDate: '',
+      signDate: toPersianDigits(terms.start),
     });
     setSignatureImage(null);
     setAcceptedDiscipline(false);
@@ -160,33 +218,33 @@ export default function App() {
     window.print();
   };
 
-  // محاسبات مربوط به بخش انتخاب تاریخ شمسی
-  const parsedDate = toEnglishDigits(formData.signDate || '');
-  const parts = parsedDate.includes('/') ? parsedDate.split('/') : ['', '', ''];
-  const currentYear = parts[0] || '';
-  const currentMonth = parts[1] || '';
-  const currentDay = parts[2] || '';
 
-  const handleDateChange = (type: 'year' | 'month' | 'day', val: string) => {
-    const pDate = toEnglishDigits(formData.signDate || '');
-    const pParts = pDate.includes('/') ? pDate.split('/') : ['', '', ''];
-    let y = pParts[0] || '۱۴۰۵'; // مقدار پیش‌فرض سال
-    let m = pParts[1] || '۰۵';   // مقدار پیش‌فرض ماه
-    let d = pParts[2] || '۲۵';   // مقدار پیش‌فرض روز
 
-    // تبدیل مقادیر پیش‌فرض به انگلیسی برای محاسبات یکنواخت
-    y = toEnglishDigits(y);
-    m = toEnglishDigits(m).padStart(2, '0');
-    d = toEnglishDigits(d).padStart(2, '0');
 
-    if (type === 'year') y = val;
-    if (type === 'month') m = val.padStart(2, '0');
-    if (type === 'day') d = val.padStart(2, '0');
 
-    const formattedEnglish = `${y}/${m}/${d}`;
-    const formattedPersian = toPersianDigits(formattedEnglish);
-    setFormData((prev) => ({ ...prev, signDate: formattedPersian }));
-  };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   return (
     <div className="min-h-screen print:min-h-0 bg-[var(--pnh-bg)] print:bg-white py-4 sm:py-6 px-2.5 sm:px-4 md:px-8 print:p-0 text-[var(--pnh-text)] print:text-black dir-rtl select-text">
@@ -201,7 +259,7 @@ export default function App() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="px-3 py-1.5 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] rounded-[var(--pnh-radius-md)] text-xs font-semibold text-[var(--pnh-text-muted)]">نسخه ۱.۵.۰</div>
+            <div className="px-3 py-1.5 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] rounded-[var(--pnh-radius-md)] text-xs font-semibold text-[var(--pnh-text-muted)]">نسخه ۲.۰</div>
             <button
               onClick={handlePrint}
               className="flex items-center gap-2 bg-[var(--pnh-btn-bg)] hover:bg-[var(--pnh-btn-bg-hover)] text-[var(--pnh-btn-text)] font-bold py-2 px-4 rounded-[var(--pnh-radius-pill)] cursor-pointer shadow-[var(--pnh-shadow-sm)] transition-all hover:-translate-y-0.5 active:translate-y-0 text-xs min-h-10"
@@ -346,7 +404,7 @@ export default function App() {
                     )}
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">آدرس دقیق محل سکونت / کلینیک</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">نشانی قانونی درمانگر برای مکاتبات</label>
                     <input
                       type="text"
                       placeholder="مثال: تهران، خیابان ولیعصر، بالاتر از میدان ونک، کوچه شریفی، پلاک ۱۲، واحد ۴"
@@ -357,62 +415,62 @@ export default function App() {
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">تاریخ امضای قرارداد (روز / ماه / سال)</label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {/* انتخاب روز */}
-                      <div>
-                        <select
-                          value={currentDay}
-                          onChange={(e) => handleDateChange('day', e.target.value)}
-                          className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] rounded-[var(--pnh-radius-md)] px-1.5 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold cursor-pointer"
-                        >
-                          <option value="">روز</option>
-                          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
-                            const dStr = d.toString().padStart(2, '0');
-                            return (
-                              <option key={dStr} value={dStr}>
-                                {toPersianDigits(dStr)}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
+<div id="contract-term" data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
 
-                      {/* انتخاب ماه */}
-                      <div>
-                        <select
-                          value={currentMonth}
-                          onChange={(e) => handleDateChange('month', e.target.value)}
-                          className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] rounded-[var(--pnh-radius-md)] px-1.5 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold cursor-pointer"
-                        >
-                          <option value="">ماه</option>
-                          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-                            const mStr = m.toString().padStart(2, '0');
-                            return (
-                              <option key={mStr} value={mStr}>
-                                {toPersianDigits(mStr)}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
 
-                      {/* انتخاب سال */}
-                      <div>
-                        <select
-                          value={currentYear}
-                          onChange={(e) => handleDateChange('year', e.target.value)}
-                          className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] rounded-[var(--pnh-radius-md)] px-1.5 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold cursor-pointer"
-                        >
-                          <option value="">سال</option>
-                          {Array.from({ length: 11 }, (_, i) => 1400 + i).map((y) => (
-                            <option key={y} value={y.toString()}>
-                              {toPersianDigits(y.toString())}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                   </div>
                 </div>
 
@@ -496,7 +554,7 @@ export default function App() {
           </h3>
           <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-[var(--pnh-text-muted)] leading-relaxed font-medium">
             <li><strong>موضوع:</strong> همکاری جهت ارائه خدمات مشاوره. پناه واسطه معرفی مراجع است و مسئولیت علمی و درمانی کاملاً با درمانگر است.</li>
-            <li><strong>مدت زمان:</strong> مادام‌العمر.</li>
+            <li><strong>مدت زمان:</strong> یک سال شمسی از تاریخ امضای درمانگر. تسویه هر جلسه حداکثر ظرف ۳۰ روز تقویمی از زمان ارائه مشاوره انجام می‌شود.</li>
             <li><strong>امور مالی:</strong> کسر ۲۲٪ کمیسیون پناه از مبلغ هر جلسه.</li>
             <li><strong>بستر برگزاری:</strong> تأمین محل کلینیک، لینک آنلاین یا خط تلفن بر عهده خود درمانگر است.</li>
             <li><strong>تعهدات کلیدی:</strong> حفظ محرمانگی کامل اطلاعات مراجعین، رعایت اخلاق حرفه‌ای، و اطلاع‌رسانی عدم حضور از ۴۸ ساعت قبل.</li>
@@ -519,6 +577,7 @@ export default function App() {
             <p className="m-0 text-[var(--pnh-text-muted)] font-medium">به نمایندگی آقای: <strong className="text-[var(--pnh-text)]">سینا هاشمی</strong></p>
             <p className="m-0 text-[var(--pnh-text-muted)] font-medium tabular-nums">شماره ملی: <strong className="text-[var(--pnh-text)]">0110597397</strong></p>
             <p className="m-0 text-[var(--pnh-text-muted)] font-medium tabular-nums">شماره تماس: <strong className="text-[var(--pnh-text)]">09197567322</strong></p>
+<p>نشانی وب‌سایت پناه: <bdi>https://panahpsych.ir</bdi></p><p>نشانی قانونی پناه: {terms.postal}</p>
           </div>
 
           {/* طرف دوم (درمانگر با فیلدهای تعاملی) */}
@@ -576,7 +635,7 @@ export default function App() {
         {/* فیلد آدرس با نمایش خودکار */}
         <div className="page-break-inside-avoid bg-[var(--pnh-surface)] p-3.5 sm:p-4 rounded-[var(--pnh-radius-lg)] border border-[var(--pnh-border)] mb-6 sm:mb-8 text-xs sm:text-sm relative z-10">
           <div className="flex flex-col md:flex-row items-start md:items-center gap-1.5 sm:gap-2 leading-7 sm:leading-8">
-            <span className="text-[var(--pnh-text-muted)] font-bold shrink-0">آدرس دقیق درمانگر:</span>
+            <span className="text-[var(--pnh-text-muted)] font-bold shrink-0">نشانی قانونی درمانگر:</span>
             <span className="inline-block font-semibold text-[var(--pnh-text)] border-b border-dashed border-[var(--pnh-border-strong)] pb-1 text-right w-full min-h-[24px] px-1 bg-[var(--pnh-surface-elevated)] rounded break-all text-xs sm:text-sm">
               {formData.address || "................................................................................................................................................................................"}
             </span>
@@ -600,7 +659,9 @@ export default function App() {
           <section className="article">
             <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲ - مدت قرارداد</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
-              مدت این قرارداد مادام‌العمر از تاریخ امضا می‌باشد.
+مدت این قرارداد یک سال شمسی است. قرارداد از تاریخ امضای درمانگر، <bdi>{toPersianDigits(terms.start)}</bdi>، آغاز می‌شود و در تاریخ <bdi>{toPersianDigits(terms.end)}</bdi> به پایان می‌رسد.
+<br/>با پایان مدت قرارداد، رابطه کاری طرفین منحل می‌شود و پناه تعهدی به ادامه همکاری با درمانگر ندارد.
+<br/>مدت قرارداد با توافق کتبی طرفین قابل تمدید است.
             </p>
           </section>
 
@@ -634,7 +695,7 @@ export default function App() {
           <section className="article">
             <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۶ - نحوه تسویه حساب</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
-              پرداخت صرفاً به شماره شبای اعلام‌شده توسط درمانگر انجام می‌شود.
+پرداخت بابت هر جلسه صرفاً به شماره شبای اعلام‌شده توسط درمانگر و حداکثر ظرف ۳۰ روز تقویمی از زمان ارائه مشاوره توسط درمانگر انجام می‌شود.
               در صورت اشتباه بودن اطلاعات بانکی، مسئولیتی متوجه پناه نخواهد بود.
             </p>
           </section>
@@ -723,10 +784,11 @@ export default function App() {
           </section>
 
           <section className="article">
-            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۱۴ و ۱۵ - تخلفات و ضمانت اجرا</h2>
+            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۱۴ - تخلفات</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
               تخلفاتی نظیر دریافت وجه خارج از پلتفرم، تلاش برای انتقال مراجع از پلتفرم، ارائه اطلاعات نادرست درباره مدارک یا سوابق، غیبت بدون اطلاع قبلی در جلسات، تأخیر مکرر، رفتار غیرحرفه‌ای با مراجع، نقض محرمانگی اطلاعات، تبلیغات شخصی برای جذب مراجعان پناه خارج از چارچوب همکاری، استفاده از الفاظ توهین‌آمیز، هرگونه تبعیض بر اساس جنسیت، قومیت، مذهب، معلولیت، درخواست هرگونه وجه اضافی از مراجع بدون اطلاع و تأیید پناه، انتشار اطلاعات یا محتوای مربوط به جلسات بدون مجوز قانونی یا رضایت معتبر تخلف محسوب می‌شوند.
             </p>
+            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۱۵ - ضمانت اجرا</h2>
             <p className="text-right sm:text-justify m-0 mt-2 leading-relaxed">
               در صورت وقوع تخلف، پناه می‌تواند اقدامات زیر را اعمال نماید:
               تذکر شفاهی، اخطار کتبی، تعلیق موقت همکاری، کسر مطالبات در حدودی که مطابق قانون و قرارداد قابل اعمال باشد و در صورت وجود خسارت مستند، فسخ قرارداد و مطالبه خسارات واردشده در صورت وجود مستندات و مطابق قوانین حاکم.
@@ -752,17 +814,24 @@ export default function App() {
             </ul>
           </section>
 
-          <section className="article">
-            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۱۸ تا ۲۵ - سایر مقررات و ضمائم</h2>
-            <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 text-right sm:text-justify">
-              <li><strong>مالکیت داده‌ها:</strong> کلیه اطلاعات مراجعانی که از طریق پلتفرم معرفی می‌شوند متعلق به پناه است. درمانگر حق ذخیره شماره مراجعین یا استفاده از این اطلاعات برای مقاصد شخصی/تبلیغاتی را ندارد.</li>
-              <li><strong>فورس ماژور (قوه قاهره):</strong> در صورت بروز شرایط فوق‌العاده خارج از کنترل طرفین (مثل بلایای طبیعی یا قطع سراسری اینترنت)، تعهدات معلق می‌شود.</li>
-              <li><strong>حل اختلاف:</strong> در صورت بروز هرگونه اختلاف، طرفین ابتدا تلاش خواهند کرد ظرف مدت ۳۰ روز از طریق مذاکره مستقیم به راه‌حل توافقی دست یابند. در غیر این صورت اختلاف به داور مرضی‌الطرفین (وکیل دادگستری با تجربه) ارجاع می‌شود.</li>
-              <li><strong>تغییرات قرارداد:</strong> هرگونه تغییر صرفاً با موافقت کتبی طرفین و الحاقیه معتبر است. پناه می‌تواند آیین‌نامه‌ها را با اطلاع ۱۵ روزه قبلی اصلاح کند.</li>
-              <li><strong>انتقال قرارداد:</strong> انتقال قرارداد به شخص ثالث توسط درمانگر ممنوع است. پناه مجاز به انتقال حقوق در صورت فروش یا واگذاری مالکیت پلتفرم می‌باشد.</li>
-              <li><strong>نسخ قرارداد:</strong> این قرارداد در ۲۵ ماده و ۴ پیوست تنظیم گردیده است که هر دو نسخه حکم واحد را دارند.</li>
-            </ul>
-          </section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۱۸ - مالکیت داده‌ها</h2><p className="text-right leading-relaxed"> کلیه اطلاعات مراجعانی که از طریق پلتفرم معرفی می‌شوند متعلق به پناه است. درمانگر حق ذخیره شماره مراجعین یا استفاده از این اطلاعات برای مقاصد شخصی/تبلیغاتی را ندارد.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۱۹ - فورس ماژور یا قوه قاهره</h2><p className="text-right leading-relaxed">در صورت وقوع حادثه‌ای خارجی، غیرقابل دفع و غیرقابل پیش‌بینی، از قبیل بلایای طبیعی یا قطع سراسری اینترنت، که مانع اجرای قرارداد شود، قرارداد تا رفع مانع معلق می‌شود و پس از رفع آن ادامه می‌یابد. چنانچه مدت تعلیق از ۶۰ روز بیشتر شود، پناه حق فسخ قرارداد را خواهد داشت.<br/>متعهدی که به قوه قاهره استناد می‌کند باید حداکثر ظرف ۷ روز از زمان وقوع حادثه، مراتب را به‌صورت کتبی به طرف مقابل اطلاع دهد. در غیر این صورت، ادعای بعدی وی عذر موجه محسوب نمی‌شود و رافع مسئولیت او در پرداخت خسارت نخواهد بود.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲۰ - حل اختلاف</h2><p className="text-right leading-relaxed"> در صورت بروز هرگونه اختلاف، طرفین ابتدا تلاش خواهند کرد ظرف مدت ۳۰ روز از طریق مذاکره مستقیم به راه‌حل توافقی دست یابند. در غیر این صورت اختلاف به داور مرضی‌الطرفین (وکیل دادگستری با تجربه) ارجاع می‌شود.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲۱ - تغییرات قرارداد</h2><p className="text-right leading-relaxed"> هرگونه تغییر صرفاً با موافقت کتبی طرفین و الحاقیه معتبر است. پناه می‌تواند آیین‌نامه‌ها را با اطلاع ۱۵ روزه قبلی اصلاح کند.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲۲ - انتقال قرارداد</h2><p className="text-right leading-relaxed"> انتقال قرارداد به شخص ثالث توسط درمانگر ممنوع است. پناه مجاز به انتقال حقوق در صورت فروش یا واگذاری مالکیت پلتفرم می‌باشد.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲۳ - اقامتگاه قانونی</h2><p className="text-right leading-relaxed">اقامتگاه قانونی طرفین همان نشانی‌های اعلام‌شده در صدر قرارداد است. کلیه مکاتبات بین طرفین و مکاتبات سایر مراجع به نشانی‌های مذکور انجام می‌شود.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲۴ - ابلاغ</h2><p className="text-right leading-relaxed">ابلاغ می‌تواند به‌صورت کاغذی، الکترونیکی، پیامک یا اظهارنامه انجام شود.</p></section>
+<section className="article">            <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۲۵ - نسخ قرارداد و پیوست‌ها</h2><p className="text-right leading-relaxed">این قرارداد در ۲۵ ماده و ۵ پیوست در دو نسخه در شهر تهران منعقد گردید و هر دو نسخه حکم واحد دارند.<br/>پیوست ۱. تصویر کارت ملی درمانگر<br/>پیوست ۲. تصویر پروانه فعالیت درمانگر<br/>پیوست ۳. رزومه درمانگر<br/>پیوست ۴. <a className="underline" href="/discipline.html" target="_blank" rel="noopener noreferrer">آیین‌نامه انضباطی درمانگران پناه</a><br/>پیوست ۵. تصویر امضای درمانگر</p></section>
+
+
+
+
+
+
+
+
+
+
 
         </div>
 

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
   <head>
+    <meta name="referrer" content="no-referrer">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/webp" href="/assets/images/panah_logo_light.webp" />
@@ -31,7 +32,8 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjYWN5Z2dtZXhiY2J1Z2d6d2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDIxOTcsImV4cCI6MjEwMTY3ODE5N30.OKsIKwfIN7c9KhAfnUKhrntONeOWFNRANJ65HZnSNBc';
         let supabase = null;
         if (window.supabase && typeof window.supabase.createClient === 'function') {
-          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false}});
+          window.panahContractRpc=(name,args)=>supabase.rpc(name,args);
         }
 
         // تابع تبدیل عکس امضا به فرمت قابل ذخیره (Base64)
@@ -147,7 +149,9 @@
             }
 
             // ۴. ساخت شیء داده نهایی
+            const term=document.getElementById('contract-term');
             const formData = {
+              version:term?.dataset.version,starts:term?.dataset.starts,
               full_name: fullName || 'نامشخص',
               national_id: nationalId || 'نامشخص',
               email: email || 'نامشخص',
@@ -192,8 +196,8 @@
 
         // ثبت فرم
         document.addEventListener('submit', (e) => {
-          const form = document.getElementById('contractForm') || e.target;
-          if (form && (form.id === 'contractForm' || e.target === form)) {
+          const form = document.getElementById('contractForm');
+          if (form && e.target === form && !document.getElementById('mainSubmitBtn')?.disabled) {
             e.preventDefault();
             submitToSupabase();
           }
