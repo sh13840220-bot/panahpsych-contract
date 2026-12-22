@@ -43,7 +43,7 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-type Terms={postal:string,version:string,starts:string,start:string,end:string}
+type Terms={gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string}
 async function rpc(name:string,args:object){
  const api=(window as any).panahContractRpc
  if(!api)throw Error('offline')
@@ -103,6 +103,18 @@ export default function App(){
  return <Contract terms={terms}/>
 }
 function Contract({terms}:{terms:Terms}) {
+ const [gateway,status]=useState(terms.gateway)
+ const [notice,notify]=useState('')
+ const [querying,wait]=useState(false)
+ async function refreshGateway(){
+ wait(true)
+ try{
+ const current=await rpc('partner_terms_v2',{ticket:new URLSearchParams(location.search).get('invite')})
+ if(current.starts!==terms.starts||current.version!==terms.version){notify('تاریخ قرارداد تغییر کرده. صفحه را تازه‌سازی کنید.');return}
+ if(current.gateway)status(current.gateway)
+ notify(current.gateway==='verified'?'':'وضعیت بررسی شد. پس از تأیید نتیجه توسط پناه دوباره بررسی کنید.')
+ }catch{notify('وضعیت دریافت نشد. اعتبار دعوت‌نامه و اتصال اینترنت را بررسی کنید.')}finally{wait(false)}
+ }
   // مشخصات درمانگر
   const [formData, setFormData] = useState({
     gender: 'خانم/آقای',
@@ -200,7 +212,7 @@ function Contract({terms}:{terms:Terms}) {
   };
 
   // چک کردن کامل بودن تمامی اطلاعات فرم، تصویر امضا و پذیرش آیین‌نامه
-  const isFormValid = Boolean(
+  const isFormValid = Boolean((!gateway||gateway==='verified')&&
     formData.name.trim() !== '' &&
     formData.fatherName.trim() !== '' &&
     formData.nationalId.trim().length === 10 &&
@@ -354,7 +366,7 @@ function Contract({terms}:{terms:Terms}) {
                     <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">شماره نظام روانشناسی</label>
                     <input
                       type="text"
-                      placeholder="مثال: 45129-ر (یا بنویسید ندارد)"
+                      placeholder={gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
                       id="medical_id"
                       value={formData.systemId}
                       onChange={(e) => setFormData({ ...formData, systemId: e.target.value })}
@@ -977,7 +989,15 @@ function Contract({terms}:{terms:Terms}) {
               )}
             </div>
 
-            {/* دکمه / باکس ثبت قرارداد زیر کادر آپلود عکس */}
+            {gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
+ <h3 className="font-bold text-base">احراز هویت ویدیویی قرارداد</h3>
+ {gateway==='verified'?<p>نتیجه احراز هویت شما تأیید شد. اطلاعات قرارداد باید با درخواست همکاری یکسان باشد.</p>:<>
+ <p>{gateway==='expired'?'مهلت پیامک گذشته است. اگر احراز هویت را کامل نکردید، از پشتیبانی پناه درخواست ارسال دوباره کنید.':gateway==='sent'?'لینک اختصاصی جیبیت به موبایل شما پیامک شده و از زمان ارسال یک ساعت اعتبار دارد.':'منتظر پیامک اختصاصی جیبیت باشید. اعتبار لینک از زمان ارسال یک ساعت است.'}</p>
+ <p>در صفحه جیبیت، طبق راهنمای دوربین، کاغذ امضاشده را بدون پوشاندن صورت کنار چهره نگه دارید و این جمله را بخوانید.</p>
+ <blockquote className="rounded-xl bg-blue-50 text-blue-950 p-4 font-bold">«من در حال امضای قرارداد با پلتفرم پناه هستم»</blockquote>
+ <p>هزینه احراز هویت را در درگاه جیبیت پرداخت کنید. پس از بررسی نتیجه توسط پناه، به همین صفحه برگردید.</p>
+ <button type="button" className="rounded-xl px-4 py-2 bg-blue-800 text-white" disabled={querying} onClick={refreshGateway}>{querying?'در حال بررسی…':'بررسی وضعیت احراز هویت'}</button>
+ <p role="status">{notice}</p></>}</section>}
             <div className="no-print mt-5">
               <button
                 type="submit"
@@ -995,7 +1015,7 @@ function Contract({terms}:{terms:Terms}) {
                   <FileCheck className={`w-5 h-5 transition-transform ${isFormValid ? 'group-hover:scale-110' : ''}`} />
                   <span className="tracking-wide">ثبت قرارداد</span>
                 </div>
-                {!isFormValid && (
+                {!isFormValid && (!gateway||gateway==='verified') && (
                   <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)]">
                     (تکمیل تمام فیلدها، تصویر امضا و تیک پذیرش آیین‌نامه الزامی است)
                   </span>
