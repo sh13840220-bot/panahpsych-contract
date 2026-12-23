@@ -180,6 +180,7 @@
               if (error) throw error;
             }
 
+            window.dispatchEvent(new Event('panah-signed'));
             alert(manual?'عکس و پذیرش قرارداد ثبت شد. منتظر بررسی دستی مدیریت باشید.':biometric?'پذیرش قرارداد ثبت شد. تأیید نهایی مدیریت باقی مانده است.':pdfBase64 ? 'اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.' : 'اطلاعات و امضا ثبت شدند. نسخه PDF ذخیره نشد. برای دریافت نسخه، از چاپ و خروجی PDF استفاده کنید.');
             btns.forEach(btn => {
               const textSpan = btn.querySelector('span');

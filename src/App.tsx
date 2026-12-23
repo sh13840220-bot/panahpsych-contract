@@ -1,3 +1,4 @@
+import {readDraft,saveDraft,saveFiles,loadFiles,clearDraft} from './draft'
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -107,6 +108,14 @@ function Contract({terms}:{terms:Terms}) {
  const [gateway,status]=useState(terms.gateway)
  const [notice,notify]=useState('')
  const [querying,wait]=useState(false)
+ async function requestSms(){
+  wait(true)
+  try{
+   const next=await rpc('request_contract_sms',{ticket:new URLSearchParams(location.search).get('invite')})
+   status(next);notify('')
+  }catch{notify('ثبت درخواست ممکن نشد. اینترنت و اعتبار لینک را بررسی کنید.')}
+  finally{wait(false)}
+ }
  async function refreshGateway(){
  wait(true)
  try{
@@ -142,6 +151,53 @@ function Contract({terms}:{terms:Terms}) {
   const [signatureImage, setSignatureImage] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  const draftKey='contract-v1.'+new URLSearchParams(location.search).get('invite')
+  const [restored,ready]=useState(false)
+  const [draftMessage,message]=useState('')
+  const finished=React.useRef(false)
+  React.useEffect(()=>{
+    let active=true
+    const finish=()=>{finished.current=true;clearDraft(draftKey);message('پیش‌نویس بعد از ثبت پاک شد.')}
+    window.addEventListener('panah-signed',finish)
+    async function restore(){
+      const d=readDraft(draftKey)
+      if(d){
+        setFormData(prev=>({...prev,...d.fields,signDate:prev.signDate}))
+        message('اطلاعات بازیابی شد. پیش از پذیرش، متن و تاریخ را بررسی کنید.')
+        if(d.photo&&!terms.gateway){
+          try{
+            const files=await loadFiles(draftKey)
+            const photo=await files.photo.text()
+            if(active)setSignatureImage(photo)
+          }catch{if(active)message('اطلاعات بازیابی شد. عکس را دوباره انتخاب کنید.')}
+        }
+      }
+      if(active)ready(true)
+    }
+    void restore()
+    return ()=>{active=false;window.removeEventListener('panah-signed',finish)}
+  },[draftKey])
+  const warn=()=>message('ذخیره موقت کامل نشد. صفحه را باز نگه دارید.')
+  React.useLayoutEffect(()=>{
+    if(restored&&!finished.current)try{saveDraft(draftKey,{fields:formData,photo:!!signatureImage})}catch{warn()}
+  },[restored,draftKey,formData,signatureImage])
+  React.useEffect(()=>{
+    let active=true
+    if(restored&&!finished.current&&!terms.gateway){
+      void saveFiles(draftKey,signatureImage?{photo:new File([signatureImage],'photo') }:{},()=>active&&!finished.current).catch(()=>{if(active)warn()})
+    }
+    return ()=>{active=false}
+  },[restored,draftKey,signatureImage,terms.gateway])
+  React.useEffect(()=>{
+    if(!gateway||gateway==='verified')return
+    let last=0
+    const check=()=>{if(!finished.current&&!document.hidden&&!querying&&Date.now()-last>3000){last=Date.now();void refreshGateway()}}
+    window.addEventListener('online',check)
+    window.addEventListener('pageshow',check)
+    document.addEventListener('visibilitychange',check)
+    return ()=>{window.removeEventListener('online',check);window.removeEventListener('pageshow',check);document.removeEventListener('visibilitychange',check)}
+  },[gateway,querying])
+  if(!restored)return <p dir="rtl">در حال بازیابی اطلاعات…</p>
   // منطق آپلود عکس امضا
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -318,6 +374,7 @@ function Contract({terms}:{terms:Terms}) {
               className="overflow-hidden"
             >
               <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
+              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۲۴ ساعت در همین تب می‌ماند.'} <button type="button" className="underline" onClick={()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button></div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--pnh-border)]">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[var(--pnh-primary-strong)]" />
@@ -1005,10 +1062,14 @@ function Contract({terms}:{terms:Terms}) {
 {gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
  <h3 className="font-bold text-base">احراز هویت ویدیویی قرارداد</h3>
  {gateway==='verified'?<p>نتیجه احراز هویت شما تأیید شد. اطلاعات قرارداد باید با درخواست همکاری یکسان باشد.</p>:<>
- <p>{gateway==='expired'?'مهلت پیامک گذشته است. اگر احراز هویت را کامل نکردید، از پشتیبانی پناه درخواست ارسال دوباره کنید.':gateway==='sent'?'لینک اختصاصی جیبیت به موبایل شما پیامک شده و از زمان ارسال یک ساعت اعتبار دارد.':'منتظر پیامک اختصاصی جیبیت باشید. اعتبار لینک از زمان ارسال یک ساعت است.'}</p>
+ {(gateway==='waiting'||gateway==='expired')&&<>
+ <p>{gateway==='expired'?'مهلت پیامک قبلی تمام شده است. ':''}درخواست برای تیم پناه ثبت می‌شود. پس از ارسال پیامک، یک ساعت برای انجام احراز هویت فرصت دارید.</p>
+ <button type="button" className="rounded-xl px-4 py-2 bg-blue-800 text-white" disabled={querying} onClick={requestSms}>{gateway==='expired'?'درخواست مجدد پیامک احراز هویت':'درخواست پیامک احراز هویت'}</button></>}
+ {gateway==='requested'&&<p role="status">درخواست ثبت شد. پیامک هنوز ارسال نشده و در انتظار اقدام تیم پناه است.</p>}
+ {gateway==='sent'&&<p>پیامک جیبیت ارسال شده است. اعتبار لینک از زمان ارسال یک ساعت است.</p>}
  <p>در صفحه جیبیت، طبق راهنمای دوربین، کاغذ امضاشده را بدون پوشاندن صورت کنار چهره نگه دارید و این جمله را بخوانید.</p>
  <blockquote className="rounded-xl bg-blue-50 text-blue-950 p-4 font-bold">«من در حال امضای قرارداد با پلتفرم پناه هستم»</blockquote>
- <p>هزینه احراز هویت را در درگاه جیبیت پرداخت کنید. پس از بررسی نتیجه توسط پناه، به همین صفحه برگردید.</p>
+ <p>هزینه احراز هویت را در درگاه جیبیت پرداخت کنید. بعد از احراز هویت به همین تب برگردید تا وضعیت دوباره بررسی شود. تأیید نتیجه با پناه است.</p>
  <button type="button" className="rounded-xl px-4 py-2 bg-blue-800 text-white" disabled={querying} onClick={refreshGateway}>{querying?'در حال بررسی…':'بررسی وضعیت احراز هویت'}</button>
  <p role="status">{notice}</p></>}</section>}
             <div className="no-print mt-5">
