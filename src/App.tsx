@@ -43,7 +43,7 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-type Terms={gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string}
+type Terms={role?:string,gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string}
 async function rpc(name:string,args:object){
  const api=(window as any).panahContractRpc
  if(!api)throw Error('offline')
@@ -103,6 +103,7 @@ export default function App(){
  return <Contract terms={terms}/>
 }
 function Contract({terms}:{terms:Terms}) {
+ const abroad=terms.role==='abroad'
  const [gateway,status]=useState(terms.gateway)
  const [notice,notify]=useState('')
  const [querying,wait]=useState(false)
@@ -145,6 +146,11 @@ function Contract({terms}:{terms:Terms}) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if(abroad&&(!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
+        setSignatureImage(null)
+        window.alert('عکس JPG یا PNG حداکثر ۵ مگابایت انتخاب کنید.')
+        return
+      }
       const reader = new FileReader();
       reader.onload = (event) => {
         setSignatureImage(event.target?.result as string);
@@ -167,6 +173,11 @@ function Contract({terms}:{terms:Terms}) {
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) {
+      if(abroad&&(!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
+        setSignatureImage(null)
+        window.alert('عکس JPG یا PNG حداکثر ۵ مگابایت انتخاب کنید.')
+        return
+      }
       const reader = new FileReader();
       reader.onload = (event) => {
         setSignatureImage(event.target?.result as string);
@@ -215,14 +226,14 @@ function Contract({terms}:{terms:Terms}) {
   const isFormValid = Boolean((!gateway||gateway==='verified')&&
     formData.name.trim() !== '' &&
     formData.fatherName.trim() !== '' &&
-    formData.nationalId.trim().length === 10 &&
-    formData.systemId.trim() !== '' &&
+    (abroad||formData.nationalId.trim().length === 10) &&
+    (abroad||formData.systemId.trim() !== '') &&
     formData.phone.trim() !== '' &&
     formData.email.trim() !== '' &&
-    formData.sheba.trim().length === 24 &&
+    (abroad||formData.sheba.trim().length === 24) &&
     formData.address.trim() !== '' &&
     formData.signDate.trim() !== '' &&
-    signatureImage !== null &&
+    (gateway==='verified'||signatureImage !== null) &&
     acceptedDiscipline === true
   );
 
@@ -351,7 +362,7 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">کد ملی (۱۰ رقم)</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">کد ملی (۱۰ رقم){abroad&&' · اختیاری'}</label>
                     <input
                       id="national_id"
                       type="text"
@@ -363,10 +374,10 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">شماره نظام روانشناسی</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{abroad?'شماره مجوز محلی (اختیاری)':terms.role==='md'?'شماره نظام پزشکی (بررسی دستی)':'شماره نظام روانشناسی'}</label>
                     <input
                       type="text"
-                      placeholder={gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
+                      placeholder={terms.role==='md'?'شماره نظام پزشکی':gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
                       id="medical_id"
                       value={formData.systemId}
                       onChange={(e) => setFormData({ ...formData, systemId: e.target.value })}
@@ -374,11 +385,11 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">شماره همراه</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{abroad?'واتساپ با کد کشور، مطابق درخواست':'شماره همراه'}</label>
                     <input
                       id="phone"
                       type="text"
-                      placeholder="مثال: 09123456789"
+                      placeholder={abroad?'+491234567890':'مثال: 09123456789'}
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
@@ -396,7 +407,7 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">شماره شبا (بدون IR)</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">شماره شبا (بدون IR){abroad&&' · اختیاری'}</label>
                     <input
                       type="text"
                       maxLength={24}
@@ -428,7 +439,7 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div className="md:col-span-2">
-<div id="contract-term" data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
+<div id="contract-term" data-manual={abroad?'yes':'no'} data-biometric={gateway==='verified'?'yes':'no'} data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
 
 
 
@@ -622,7 +633,7 @@ function Contract({terms}:{terms:Terms}) {
             </div>
 
             <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
-              <span className="text-[var(--pnh-text-muted)] font-medium">نظام روانشناسی:</span>
+              <span className="text-[var(--pnh-text-muted)] font-medium">{terms.role==='md'?'نظام پزشکی':'نظام روانشناسی'}</span>
               <span className="inline-block font-bold text-[var(--pnh-text)] border-b border-dashed border-[var(--pnh-border-strong)] pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-[var(--pnh-surface-elevated)] rounded">
                 {formData.systemId || "........................"}
               </span>
@@ -917,7 +928,8 @@ function Contract({terms}:{terms:Terms}) {
         {/* بخش کادرهای امضا و اثر انگشت درمانگر */}
         <div className="page-break-inside-avoid signatures mt-12 pt-8 border-t-2 border-[var(--pnh-border)] relative z-10">
           <div className="max-w-md mx-auto text-center">
-            <div 
+            {abroad&&<p className="p-4 rounded-xl border leading-8">روی برگه سفید امضا کنید و تاریخ قرارداد، <bdi>{toPersianDigits(terms.start)}</bdi>، را کنار آن بنویسید. برگه را کنار صورتتان بگیرید و از خودتان عکس بگیرید. چهره، امضا و تاریخ باید در یک عکس واضح باشند. عکس را مدیریت پناه به‌صورت دستی بررسی می‌کند. فرمت JPG یا PNG تا ۵ مگابایت.</p>}
+            {gateway?<p className="p-5 border rounded-xl">{gateway==='verified'?'احراز هویت ویدیویی تأیید شد. پذیرش این نسخه با ثبت نهایی قرارداد انجام می‌شود.':'در انتظار تأیید احراز هویت ویدیویی'}</p>:(<div 
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
@@ -932,8 +944,8 @@ function Contract({terms}:{terms:Terms}) {
               {signatureImage ? (
                 <div className="relative w-full flex flex-col items-center justify-center">
                   <img 
-                    src={signatureImage} 
-                    alt="امضا و اثر انگشت درمانگر به همراه تاریخ" 
+                    id="contract-photo" src={signatureImage} 
+                    alt={abroad?'عکس متقاضی با برگه امضا و تاریخ':'امضا و اثر انگشت درمانگر به همراه تاریخ'} 
                     className="max-h-40 object-contain rounded-lg"
                   />
                   {/* نشانگر انیمیشنی تایید آپلود */}
@@ -966,14 +978,14 @@ function Contract({terms}:{terms:Terms}) {
                     id="signature_file"
                     type="file" 
                     required
-                    accept="image/*" 
+                    accept={abroad?'image/jpeg,image/png':'image/*'} 
                     onChange={handleFileChange} 
                     className="hidden" 
                   />
                   <div className="no-print flex flex-col items-center">
                     <Upload className="w-8 h-8 text-[var(--pnh-text-subtle)] mb-3 transition-colors group-hover:text-[var(--pnh-primary-strong)]" />
                     <span className="text-sm font-bold text-[var(--pnh-text)] text-center leading-relaxed">
-                      محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ
+                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ'}
                     </span>
                     <span className="text-xs text-[var(--pnh-text-muted)] mt-2 font-medium">
                       برای ارسال عکس، کلیک کنید یا فایل را به اینجا بکشید
@@ -982,14 +994,15 @@ function Contract({terms}:{terms:Terms}) {
                   {/* در حالت پرینت، اگر تصویری آپلود نشده بود، این متن رسمی چاپ شود */}
                   <div className="hidden print:flex flex-col items-center justify-center h-32">
                     <span className="text-xs font-bold text-black/60 text-center leading-relaxed">
-                      محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ
+                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ'}
                     </span>
                   </div>
                 </label>
               )}
             </div>
 
-            {gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
+            )}
+{gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
  <h3 className="font-bold text-base">احراز هویت ویدیویی قرارداد</h3>
  {gateway==='verified'?<p>نتیجه احراز هویت شما تأیید شد. اطلاعات قرارداد باید با درخواست همکاری یکسان باشد.</p>:<>
  <p>{gateway==='expired'?'مهلت پیامک گذشته است. اگر احراز هویت را کامل نکردید، از پشتیبانی پناه درخواست ارسال دوباره کنید.':gateway==='sent'?'لینک اختصاصی جیبیت به موبایل شما پیامک شده و از زمان ارسال یک ساعت اعتبار دارد.':'منتظر پیامک اختصاصی جیبیت باشید. اعتبار لینک از زمان ارسال یک ساعت است.'}</p>
@@ -1017,7 +1030,7 @@ function Contract({terms}:{terms:Terms}) {
                 </div>
                 {!isFormValid && (!gateway||gateway==='verified') && (
                   <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)]">
-                    (تکمیل تمام فیلدها، تصویر امضا و تیک پذیرش آیین‌نامه الزامی است)
+                    {abroad?'مشخصات الزامی، عکس و پذیرش آیین‌نامه را تکمیل کنید.':'تکمیل تمام فیلدها، احراز هویت یا امضا و تیک پذیرش آیین‌نامه الزامی است'}
                   </span>
                 )}
               </button>

@@ -52,7 +52,15 @@
           const btns = document.querySelectorAll('#submitBtn, #mainSubmitBtn, button[type="submit"]');
 
           // ۱. گرفتن عکس امضا مستقیم از فایل آپلود شده یا پیش‌نمایش
+          const manual=document.getElementById('contract-term')?.dataset.manual==='yes';
+          const biometric=document.getElementById('contract-term')?.dataset.biometric==='yes';
           let signatureBase64 = '';
+          if(manual){
+            signatureBase64=document.getElementById('contract-photo')?.src||'';
+            if(!/^data:image\/(jpeg|png);base64,/.test(signatureBase64)){
+              alert('عکس خودتان با برگه امضا و تاریخ را انتخاب کنید.');submitting=false;return;
+            }
+          }else if(!biometric){
           const fileInput = document.querySelector('input[type="file"]');
           if (fileInput && fileInput.files && fileInput.files[0]) {
             signatureBase64 = await toBase64(fileInput.files[0]);
@@ -75,6 +83,7 @@
             return;
           }
 
+          }
           btns.forEach(btn => {
             btn.disabled = true;
             const textSpan = btn.querySelector('span');
@@ -153,14 +162,14 @@
             const formData = {
               version:term?.dataset.version,starts:term?.dataset.starts,
               full_name: fullName || 'نامشخص',
-              national_id: nationalId || 'نامشخص',
+              national_id: manual?(nationalId||''):(nationalId||'نامشخص'),
               email: email || 'نامشخص',
               phone: phone || 'نامشخص',
               father_name: fatherName || '',
               medical_id: medicalId || '',
               sheba: sheba || '',
               address: address || '',
-              signature_data: signatureBase64,
+              signature_data: biometric?null:signatureBase64, accepted: biometric||manual,
               pdf_data: pdfBase64
             };
 
@@ -171,7 +180,7 @@
               if (error) throw error;
             }
 
-            alert(pdfBase64 ? 'اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.' : 'اطلاعات و امضا ثبت شدند. نسخه PDF ذخیره نشد. برای دریافت نسخه، از چاپ و خروجی PDF استفاده کنید.');
+            alert(manual?'عکس و پذیرش قرارداد ثبت شد. منتظر بررسی دستی مدیریت باشید.':biometric?'پذیرش قرارداد ثبت شد. تأیید نهایی مدیریت باقی مانده است.':pdfBase64 ? 'اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.' : 'اطلاعات و امضا ثبت شدند. نسخه PDF ذخیره نشد. برای دریافت نسخه، از چاپ و خروجی PDF استفاده کنید.');
             btns.forEach(btn => {
               const textSpan = btn.querySelector('span');
               if (textSpan) textSpan.innerText = 'ثبت شد';
