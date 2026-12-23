@@ -43,7 +43,7 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-type Terms={gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string}
+type Terms={role?:string,gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string}
 async function rpc(name:string,args:object){
  const api=(window as any).panahContractRpc
  if(!api)throw Error('offline')
@@ -222,7 +222,7 @@ function Contract({terms}:{terms:Terms}) {
     formData.sheba.trim().length === 24 &&
     formData.address.trim() !== '' &&
     formData.signDate.trim() !== '' &&
-    signatureImage !== null &&
+    (gateway==='verified'||signatureImage !== null) &&
     acceptedDiscipline === true
   );
 
@@ -363,10 +363,10 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">شماره نظام روانشناسی</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{terms.role==='md'?'شماره نظام پزشکی (بررسی دستی)':'شماره نظام روانشناسی'}</label>
                     <input
                       type="text"
-                      placeholder={gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
+                      placeholder={terms.role==='md'?'شماره نظام پزشکی':gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
                       id="medical_id"
                       value={formData.systemId}
                       onChange={(e) => setFormData({ ...formData, systemId: e.target.value })}
@@ -428,7 +428,7 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div className="md:col-span-2">
-<div id="contract-term" data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
+<div id="contract-term" data-biometric={gateway==='verified'?'yes':'no'} data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
 
 
 
@@ -622,7 +622,7 @@ function Contract({terms}:{terms:Terms}) {
             </div>
 
             <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
-              <span className="text-[var(--pnh-text-muted)] font-medium">نظام روانشناسی:</span>
+              <span className="text-[var(--pnh-text-muted)] font-medium">{terms.role==='md'?'نظام پزشکی':'نظام روانشناسی'}</span>
               <span className="inline-block font-bold text-[var(--pnh-text)] border-b border-dashed border-[var(--pnh-border-strong)] pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-[var(--pnh-surface-elevated)] rounded">
                 {formData.systemId || "........................"}
               </span>
@@ -917,7 +917,7 @@ function Contract({terms}:{terms:Terms}) {
         {/* بخش کادرهای امضا و اثر انگشت درمانگر */}
         <div className="page-break-inside-avoid signatures mt-12 pt-8 border-t-2 border-[var(--pnh-border)] relative z-10">
           <div className="max-w-md mx-auto text-center">
-            <div 
+            {gateway?<p className="p-5 border rounded-xl">{gateway==='verified'?'احراز هویت ویدیویی تأیید شد. پذیرش این نسخه با ثبت نهایی قرارداد انجام می‌شود.':'در انتظار تأیید احراز هویت ویدیویی'}</p>:(<div 
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
@@ -989,7 +989,8 @@ function Contract({terms}:{terms:Terms}) {
               )}
             </div>
 
-            {gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
+            )}
+{gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
  <h3 className="font-bold text-base">احراز هویت ویدیویی قرارداد</h3>
  {gateway==='verified'?<p>نتیجه احراز هویت شما تأیید شد. اطلاعات قرارداد باید با درخواست همکاری یکسان باشد.</p>:<>
  <p>{gateway==='expired'?'مهلت پیامک گذشته است. اگر احراز هویت را کامل نکردید، از پشتیبانی پناه درخواست ارسال دوباره کنید.':gateway==='sent'?'لینک اختصاصی جیبیت به موبایل شما پیامک شده و از زمان ارسال یک ساعت اعتبار دارد.':'منتظر پیامک اختصاصی جیبیت باشید. اعتبار لینک از زمان ارسال یک ساعت است.'}</p>
@@ -1017,7 +1018,7 @@ function Contract({terms}:{terms:Terms}) {
                 </div>
                 {!isFormValid && (!gateway||gateway==='verified') && (
                   <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)]">
-                    (تکمیل تمام فیلدها، تصویر امضا و تیک پذیرش آیین‌نامه الزامی است)
+                    (تکمیل تمام فیلدها، احراز هویت یا امضا و تیک پذیرش آیین‌نامه الزامی است)
                   </span>
                 )}
               </button>
