@@ -164,7 +164,11 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'method_not_allowed' }, 405);
   }
 
-  const jibitToken = env('JIBIT_BIOMETRIC_TOKEN').trim();
+  const jibitToken = (
+    env('JIBIT_BIOMETRIC_TOKEN') ||
+    env('JIBIT_KYC_TOKEN') ||
+    env('JIBIT_ALPHA_TOKEN')
+  ).trim();
   if (!jibitToken) {
     return json({ error: 'keys_missing' }, 503);
   }
