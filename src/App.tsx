@@ -44,13 +44,21 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-type Terms={role?:string,gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string}
+type Prefill={name?:string,nationalId?:string,systemId?:string,phone?:string,email?:string,sheba?:string,hasBirthDate?:boolean}
+type DraftFields={gender?:string,fatherName?:string,address?:string,systemId?:string,birthDate?:string,acceptedDiscipline?:boolean}
+type KycInfo={state?:string|null,reference?:string|null,verifiedAt?:string|null,reason?:string|null,paymentUrl?:string|null,gatewayLink?:string|null,expiresAt?:string|null}
+type Terms={role?:string,gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string,prefill?:Prefill|null,draft?:DraftFields|null,kyc?:KycInfo|null}
 async function rpc(name:string,args:object){
  const api=(window as any).panahContractRpc
  if(!api)throw Error('offline')
  const {data,error}=await api(name,args)
  if(error||!data)throw Error('invalid')
  return data
+}
+async function kycApi(body:object){
+ const api=(window as any).panahContractKyc
+ if(!api)throw Error('offline')
+ return await api(body)
 }
 function Correction({ticket}:{ticket:string}){
  const [form,set]=useState<{fields:string[],note:string}|null>(null)
@@ -105,37 +113,150 @@ export default function App(){
 }
 function Contract({terms}:{terms:Terms}) {
  const abroad=terms.role==='abroad'
- const [gateway,status]=useState(terms.gateway)
+ const prefill=terms.prefill||null
+ const serverDraft=terms.draft||null
+ const ticket=new URLSearchParams(location.search).get('invite')||''
+ const [gateway,status]=useState<string|null|undefined>(terms.gateway)
+ const [kycInfo,setKycInfo]=useState<KycInfo>(terms.kyc||{state:terms.gateway||null})
  const [notice,notify]=useState('')
  const [querying,wait]=useState(false)
- async function requestSms(){
-  wait(true)
+ const [copiedKycLink,setCopiedKycLink]=useState(false)
+ const [kycBirth,setKycBirth]=useState(serverDraft?.birthDate||'')
+ const hasLock=Boolean(gateway)
+
+ async function flushServerDraft(nextFields?:Partial<DraftFields>){
+  if(!ticket||finished.current)return
   try{
-   const next=await rpc('request_contract_sms',{ticket:new URLSearchParams(location.search).get('invite')})
-   status(next);notify('')
-  }catch{notify('ثبت درخواست ممکن نشد. اینترنت و اعتبار لینک را بررسی کنید.')}
-  finally{wait(false)}
+   await rpc('save_contract_draft',{
+    ticket,
+    draft_input:{
+     gender:nextFields?.gender??formData.gender,
+     fatherName:nextFields?.fatherName??formData.fatherName,
+     address:nextFields?.address??formData.address,
+     systemId:nextFields?.systemId??formData.systemId,
+     birthDate:nextFields?.birthDate??kycBirth,
+     acceptedDiscipline:nextFields?.acceptedDiscipline??acceptedDiscipline,
+    }
+   })
+  }catch{}
  }
- async function refreshGateway(){
- wait(true)
- try{
- const current=await rpc('partner_terms_v2',{ticket:new URLSearchParams(location.search).get('invite')})
- if(current.starts!==terms.starts||current.version!==terms.version){notify('تاریخ قرارداد تغییر کرده. صفحه را تازه‌سازی کنید.');return}
- if(current.gateway)status(current.gateway)
- notify(current.gateway==='verified'?'':'وضعیت بررسی شد. پس از تأیید نتیجه توسط پناه دوباره بررسی کنید.')
- }catch{notify('وضعیت دریافت نشد. اعتبار دعوت‌نامه و اتصال اینترنت را بررسی کنید.')}finally{wait(false)}
+
+ async function startKyc(copyOnly=false){
+  if(querying||!ticket)return
+  if(!prefill?.hasBirthDate&&!/^13\d{2}\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(kycBirth)){
+   notify('لطفاً تاریخ تولد شمسی خود را انتخاب کنید.')
+   return
+  }
+  wait(true)
+  notify('')
+  try{
+   await flushServerDraft()
+   const res=await kycApi({action:'start',ticket,birthDate:prefill?.hasBirthDate?undefined:kycBirth})
+   const d=res?.data||{}
+   if(d.state==='verified'){
+    status('verified')
+    setKycInfo(prev=>({...prev,state:'verified',reference:d.reference||prev.reference,verifiedAt:d.verifiedAt||prev.verifiedAt,reason:null}))
+    notify('احراز هویت بایومتریک شما قبلاً تأیید شده است.')
+    return
+   }
+   if(!res?.ok||!d.gatewayLink){
+    if(res?.status===429||d.error==='rate_limited'){
+     notify('تعداد تلاش‌های امروز به سقف مجاز (۵ بار) رسیده است. فردا دوباره تلاش کنید.')
+    }else if(d.error==='invalid_identity'||d.error==='provider_rejected_identity'){
+     notify('کد ملی یا تاریخ تولد با اطلاعات ثبت‌احوال همخوانی ندارد. لطفاً با پشتیبانی تماس بگیرید.')
+    }else if(d.error==='keys_missing'){
+     notify('تنظیمات درگاه احراز هویت هنوز کامل نشده است.')
+    }else{
+     notify('دریافت لینک احراز هویت از جیبیت انجام نشد. لحظاتی دیگر دوباره تلاش کنید.')
+    }
+    return
+   }
+   const nextState=d.state==='payment_pending'?'payment_pending':'pending'
+   status(nextState)
+   setKycInfo(prev=>({
+    ...prev,
+    state:nextState,
+    gatewayLink:d.gatewayLink,
+    paymentUrl:d.paymentUrl||null,
+    reference:d.reference||prev.reference,
+    expiresAt:d.expiresAt||prev.expiresAt,
+    reason:null
+   }))
+   if(copyOnly){
+    try{
+     await navigator.clipboard.writeText(d.gatewayLink)
+     setCopiedKycLink(true)
+     notify('لینک اختصاصی احراز هویت کپی شد. می‌توانید آن را در مرورگر گوشی باز کنید و پس از پایان به همین صفحه برگردید.')
+    }catch{
+     notify('لینک آماده است؛ از کادر زیر کپی کنید.')
+    }
+   }else{
+    window.location.assign(d.gatewayLink)
+   }
+  }catch{
+   notify('ارتباط با سامانه احراز هویت برقرار نشد. اینترنت خود را بررسی کنید.')
+  }finally{
+   wait(false)
+  }
  }
+
+ async function verifyKyc(silent=false){
+  if(querying||!ticket)return
+  wait(true)
+  if(!silent)notify('')
+  try{
+   const res=await kycApi({action:'verify',ticket})
+   const d=res?.data||{}
+   if(d.state==='verified'){
+    status('verified')
+    setKycInfo(prev=>({...prev,state:'verified',reference:d.reference||prev.reference,verifiedAt:d.verifiedAt||prev.verifiedAt,reason:null,paymentUrl:null}))
+    notify('')
+    return
+   }
+   if(d.state==='payment_pending'){
+    status('payment_pending')
+    setKycInfo(prev=>({...prev,state:'payment_pending',paymentUrl:d.paymentUrl||prev.paymentUrl,reference:d.reference||prev.reference}))
+    if(!silent)notify('پرداخت هزینه احراز هویت در درگاه جیبیت هنوز تکمیل نشده است.')
+    return
+   }
+   if(d.state==='failed'){
+    status('failed')
+    setKycInfo(prev=>({...prev,state:'failed',reason:d.reason||'احراز هویت تأیید نشد.',reference:d.reference||prev.reference,paymentUrl:null}))
+    notify('')
+    return
+   }
+   if(d.state==='expired'){
+    status('expired')
+    setKycInfo(prev=>({...prev,state:'expired',paymentUrl:null,gatewayLink:null}))
+    if(!silent)notify('مهلت ۲۰ دقیقه‌ای این نشست احراز هویت تمام شده است. می‌توانید دوباره تلاش کنید.')
+    return
+   }
+   if(d.state==='pending'){
+    status('pending')
+    if(!silent)notify('نتیجه احراز هویت هنوز از جیبیت دریافت نشده است. اگر مراحل را در گوشی انجام می‌دهید، پس از پایان دوباره بررسی کنید.')
+    return
+   }
+   if(!silent&&d.error){
+    notify('بررسی وضعیت انجام نشد. لحظاتی دیگر دوباره تلاش کنید.')
+   }
+  }catch{
+   if(!silent)notify('وضعیت دریافت نشد. اتصال اینترنت را بررسی کنید.')
+  }finally{
+   wait(false)
+  }
+ }
+
   // مشخصات درمانگر
   const [formData, setFormData] = useState({
-    gender: 'خانم/آقای',
-    name: new URLSearchParams(location.search).get('name') || '',
-    fatherName: '',
-    nationalId: '',
-    systemId: '',
-    phone: '',
-    email: new URLSearchParams(location.search).get('email') || '',
-    address: '',
-    sheba: '',
+    gender: serverDraft?.gender || 'خانم/آقای',
+    name: prefill?.name || new URLSearchParams(location.search).get('name') || '',
+    fatherName: serverDraft?.fatherName || '',
+    nationalId: prefill?.nationalId || '',
+    systemId: prefill?.systemId || serverDraft?.systemId || '',
+    phone: prefill?.phone || '',
+    email: prefill?.email || new URLSearchParams(location.search).get('email') || '',
+    address: serverDraft?.address || '',
+    sheba: prefill?.sheba || '',
     signDate: toPersianDigits(terms.start),
   });
 
@@ -145,13 +266,13 @@ function Contract({terms}:{terms:Terms}) {
   const [showAssistant, setShowAssistant] = useState(true);
 
   // وضعیت پذیرش آیین‌نامه انضباطی
-  const [acceptedDiscipline, setAcceptedDiscipline] = useState(false);
+  const [acceptedDiscipline, setAcceptedDiscipline] = useState(Boolean(serverDraft?.acceptedDiscipline));
 
   // تصویر امضا و اثر انگشت درمانگر
   const [signatureImage, setSignatureImage] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const draftKey='contract-v1.'+new URLSearchParams(location.search).get('invite')
+  const draftKey='contract-v1.'+ticket
   const [restored,ready]=useState(false)
   const [draftMessage,message]=useState('')
   const finished=React.useRef(false)
@@ -162,8 +283,22 @@ function Contract({terms}:{terms:Terms}) {
     async function restore(){
       const d=readDraft(draftKey)
       if(d){
-        setFormData(prev=>({...prev,...d.fields,signDate:prev.signDate}))
-        message('اطلاعات بازیابی شد. پیش از پذیرش، متن و تاریخ را بررسی کنید.')
+        setFormData(prev=>({
+          ...prev,
+          gender: (d.fields?.gender && d.fields.gender !== 'خانم/آقای') ? d.fields.gender : prev.gender,
+          fatherName: d.fields?.fatherName || prev.fatherName,
+          address: d.fields?.address || prev.address,
+          systemId: (hasLock && prefill?.systemId && terms.role !== 'md') ? prev.systemId : (d.fields?.systemId || prev.systemId),
+          name: (hasLock && prefill?.name) ? prev.name : (d.fields?.name || prev.name),
+          nationalId: (hasLock && prefill?.nationalId) ? prev.nationalId : (d.fields?.nationalId || prev.nationalId),
+          phone: (hasLock && prefill?.phone) ? prev.phone : (d.fields?.phone || prev.phone),
+          email: (hasLock && prefill?.email) ? prev.email : (d.fields?.email || prev.email),
+          sheba: (hasLock && prefill?.sheba) ? prev.sheba : (d.fields?.sheba || prev.sheba),
+          signDate: prev.signDate
+        }))
+        if(typeof d.acceptedDiscipline === 'boolean')setAcceptedDiscipline(d.acceptedDiscipline)
+        if(d.kycBirth && !kycBirth)setKycBirth(d.kycBirth)
+        message('اطلاعات پیش‌نویس بازیابی شد.')
         if(d.photo&&!terms.gateway){
           try{
             const files=await loadFiles(draftKey)
@@ -179,8 +314,13 @@ function Contract({terms}:{terms:Terms}) {
   },[draftKey])
   const warn=()=>message('ذخیره موقت کامل نشد. صفحه را باز نگه دارید.')
   React.useLayoutEffect(()=>{
-    if(restored&&!finished.current)try{saveDraft(draftKey,{fields:formData,photo:!!signatureImage})}catch{warn()}
-  },[restored,draftKey,formData,signatureImage])
+    if(restored&&!finished.current)try{saveDraft(draftKey,{fields:formData,acceptedDiscipline,kycBirth,photo:!!signatureImage})}catch{warn()}
+  },[restored,draftKey,formData,acceptedDiscipline,kycBirth,signatureImage])
+  React.useEffect(()=>{
+    if(!restored||finished.current||!ticket)return
+    const timer=window.setTimeout(()=>{void flushServerDraft()},900)
+    return ()=>window.clearTimeout(timer)
+  },[restored,ticket,formData.gender,formData.fatherName,formData.address,formData.systemId,kycBirth,acceptedDiscipline])
   React.useEffect(()=>{
     let active=true
     if(restored&&!finished.current&&!terms.gateway){
@@ -189,13 +329,31 @@ function Contract({terms}:{terms:Terms}) {
     return ()=>{active=false}
   },[restored,draftKey,signatureImage,terms.gateway])
   React.useEffect(()=>{
-    if(!gateway||gateway==='verified')return
+    if(!restored)return
+    const params=new URLSearchParams(location.search)
+    if(params.get('kyc')==='callback'&&gateway&&gateway!=='verified'){
+      void verifyKyc(false)
+      params.delete('kyc')
+      const clean=location.pathname+(params.toString()?'?'+params.toString():'')+location.hash
+      history.replaceState(null,'',clean)
+    }
+  },[restored])
+  React.useEffect(()=>{
+    if(!gateway||gateway==='verified'||gateway==='waiting'||gateway==='failed'||gateway==='expired')return
     let last=0
-    const check=()=>{if(!finished.current&&!document.hidden&&!querying&&Date.now()-last>3000){last=Date.now();void refreshGateway()}}
+    const check=()=>{if(!finished.current&&!document.hidden&&!querying&&Date.now()-last>3500){last=Date.now();void verifyKyc(true)}}
+    const timer=window.setInterval(check,8000)
     window.addEventListener('online',check)
+    window.addEventListener('focus',check)
     window.addEventListener('pageshow',check)
     document.addEventListener('visibilitychange',check)
-    return ()=>{window.removeEventListener('online',check);window.removeEventListener('pageshow',check);document.removeEventListener('visibilitychange',check)}
+    return ()=>{
+      window.clearInterval(timer)
+      window.removeEventListener('online',check)
+      window.removeEventListener('focus',check)
+      window.removeEventListener('pageshow',check)
+      document.removeEventListener('visibilitychange',check)
+    }
   },[gateway,querying])
   if(!restored)return <p dir="rtl">در حال بازیابی اطلاعات…</p>
   // منطق آپلود عکس امضا
@@ -374,7 +532,7 @@ function Contract({terms}:{terms:Terms}) {
               className="overflow-hidden"
             >
               <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
-              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۲۴ ساعت در همین تب می‌ماند.'} <button type="button" className="underline" onClick={()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button></div>
+              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود و با بازگشت از درگاه از بین نمی‌رود.'} <button type="button" className="underline" onClick={()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button></div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--pnh-border)]">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[var(--pnh-primary-strong)]" />
@@ -387,6 +545,7 @@ function Contract({terms}:{terms:Terms}) {
                   <div>
                     <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">جنسیت</label>
                     <select
+                      id="gender"
                       value={formData.gender}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                       className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
@@ -403,8 +562,9 @@ function Contract({terms}:{terms:Terms}) {
                       type="text"
                       placeholder="مثال: دکتر مریم سجادی"
                       value={formData.name}
+                      readOnly={Boolean(hasLock && prefill?.name)}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.name ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -426,8 +586,9 @@ function Contract({terms}:{terms:Terms}) {
                       maxLength={10}
                       placeholder="مثال: 0018947253"
                       value={formData.nationalId}
+                      readOnly={Boolean(hasLock && prefill?.nationalId)}
                       onChange={(e) => setFormData({ ...formData, nationalId: sanitizeNumberInput(e.target.value) })}
-                      className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.nationalId ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -437,8 +598,9 @@ function Contract({terms}:{terms:Terms}) {
                       placeholder={terms.role==='md'?'شماره نظام پزشکی':gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
                       id="medical_id"
                       value={formData.systemId}
+                      readOnly={Boolean(hasLock && prefill?.systemId && terms.role !== 'md')}
                       onChange={(e) => setFormData({ ...formData, systemId: e.target.value })}
-                      className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.systemId && terms.role !== 'md' ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -448,8 +610,9 @@ function Contract({terms}:{terms:Terms}) {
                       type="text"
                       placeholder={abroad?'+491234567890':'مثال: 09123456789'}
                       value={formData.phone}
+                      readOnly={Boolean(hasLock && prefill?.phone)}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.phone ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -459,8 +622,9 @@ function Contract({terms}:{terms:Terms}) {
                       type="email"
                       placeholder="example@mail.com"
                       value={formData.email}
+                      readOnly={Boolean(hasLock && prefill?.email)}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full min-h-10 bg-[var(--pnh-surface)] border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold"
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.email ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -471,11 +635,14 @@ function Contract({terms}:{terms:Terms}) {
                       placeholder="مثال: 540120000000001234567890"
                       id="sheba"
                       value={formData.sheba}
+                      readOnly={Boolean(hasLock && prefill?.sheba)}
                       onChange={(e) => setFormData({ ...formData, sheba: sanitizeNumberInput(e.target.value) })}
-                      className={`w-full min-h-10 bg-[var(--pnh-surface)] border rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums placeholder:text-[var(--pnh-text-subtle)] focus:outline-none font-semibold ${
+                      className={`w-full min-h-10 border rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums placeholder:text-[var(--pnh-text-subtle)] focus:outline-none font-semibold ${
                         formData.sheba && formData.sheba.length !== 24
-                          ? 'border-[var(--pnh-error)] text-[var(--pnh-error)] focus:border-[var(--pnh-error)] focus:ring-2 focus:ring-[var(--pnh-error-border)]'
-                          : 'border-[var(--pnh-border)] text-[var(--pnh-text)] focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)]'
+                          ? 'border-[var(--pnh-error)] text-[var(--pnh-error)] focus:border-[var(--pnh-error)] focus:ring-2 focus:ring-[var(--pnh-error-border)] bg-[var(--pnh-surface)]'
+                          : hasLock && prefill?.sheba
+                            ? 'border-[var(--pnh-border)] text-[var(--pnh-text)] bg-[var(--pnh-surface-muted)] cursor-not-allowed'
+                            : 'border-[var(--pnh-border)] text-[var(--pnh-text)] focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] bg-[var(--pnh-surface)]'
                       }`}
                     />
                     {formData.sheba && formData.sheba.length !== 24 && (
@@ -986,7 +1153,57 @@ function Contract({terms}:{terms:Terms}) {
         <div className="page-break-inside-avoid signatures mt-12 pt-8 border-t-2 border-[var(--pnh-border)] relative z-10">
           <div className="max-w-md mx-auto text-center">
             {abroad&&<p className="p-4 rounded-xl border leading-8">روی برگه سفید امضا کنید و تاریخ قرارداد، <bdi>{toPersianDigits(terms.start)}</bdi>، را کنار آن بنویسید. برگه را کنار صورتتان بگیرید و از خودتان عکس بگیرید. چهره، امضا و تاریخ باید در یک عکس واضح باشند. عکس را مدیریت پناه به‌صورت دستی بررسی می‌کند. فرمت JPG یا PNG تا ۵ مگابایت.</p>}
-            {gateway?<p className="p-5 border rounded-xl">{gateway==='verified'?'احراز هویت ویدیویی تأیید شد. پذیرش این نسخه با ثبت نهایی قرارداد انجام می‌شود.':'در انتظار تأیید احراز هویت ویدیویی'}</p>:(<div 
+            {gateway ? (
+              <div className="rounded-[var(--pnh-radius-xl)] border-2 border-[var(--pnh-border-strong)] bg-[var(--pnh-surface)] p-5 text-right space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 font-extrabold text-sm text-[var(--pnh-primary-text)]">
+                    <Shield className="w-5 h-5 text-[var(--pnh-primary-strong)] shrink-0" />
+                    <span>
+                      {gateway === 'verified'
+                        ? 'گواهی امضای الکترونیکی و احراز هویت بایومتریک (جیبیت)'
+                        : 'وضعیت احراز هویت بایومتریک قرارداد'}
+                    </span>
+                  </div>
+                  {gateway === 'verified' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border border-[var(--pnh-success-border)] px-3 py-0.5 text-xs font-bold">
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      <span>تأییدشده</span>
+                    </span>
+                  )}
+                </div>
+                {gateway === 'verified' ? (
+                  <div className="text-xs leading-7 text-[var(--pnh-text)] space-y-1">
+                    <p className="m-0">
+                      هویت امضاکننده، تطبیق چهره با پایگاه ثبت احوال و زنده‌بودن تصویر از طریق درگاه احراز هویت بایومتریک جیبیت احراز و تأیید شده است.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-[var(--pnh-border)] text-[11px]">
+                      <div><strong>نام و نام خانوادگی:</strong> {formData.name || '—'}</div>
+                      <div className="tabular-nums"><strong>کد ملی:</strong> {formData.nationalId || '—'}</div>
+                      <div className="tabular-nums"><strong>شماره گواهی جیبیت:</strong> <bdi dir="ltr">{kycInfo.reference || '—'}</bdi></div>
+                      <div><strong>بازه قرارداد:</strong> <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
+                      {kycInfo.verifiedAt && (
+                        <div className="sm:col-span-2">
+                          <strong>زمان تأیید:</strong>{' '}
+                          {new Date(kycInfo.verifiedAt).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="m-0 text-xs text-[var(--pnh-text-muted)] leading-6">
+                    {gateway === 'failed'
+                      ? 'احراز هویت بایومتریک تأیید نشد. لطفاً از بخش زیر دوباره اقدام کنید.'
+                      : gateway === 'payment_pending'
+                        ? 'در انتظار تکمیل پرداخت هزینه احراز هویت در درگاه جیبیت.'
+                        : gateway === 'pending'
+                          ? 'در انتظار تکمیل احراز هویت بایومتریک در درگاه جیبیت.'
+                          : gateway === 'expired'
+                            ? 'مهلت نشست قبلی احراز هویت تمام شده است.'
+                            : 'برای امضای الکترونیکی قرارداد، احراز هویت بایومتریک در درگاه جیبیت الزامی است.'}
+                  </p>
+                )}
+              </div>
+            ) : (<div 
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
@@ -1059,19 +1276,50 @@ function Contract({terms}:{terms:Terms}) {
             </div>
 
             )}
-{gateway&&<section className="no-print mt-5 border rounded-2xl p-5 space-y-3 text-sm leading-7 text-right" dir="rtl">
- <h3 className="font-bold text-base">احراز هویت ویدیویی قرارداد</h3>
- {gateway==='verified'?<p>نتیجه احراز هویت شما تأیید شد. اطلاعات قرارداد باید با درخواست همکاری یکسان باشد.</p>:<>
- {(gateway==='waiting'||gateway==='expired')&&<>
- <p>{gateway==='expired'?'مهلت پیامک قبلی تمام شده است. ':''}درخواست برای تیم پناه ثبت می‌شود. پس از ارسال پیامک، یک ساعت برای انجام احراز هویت فرصت دارید.</p>
- <button type="button" className="rounded-xl px-4 py-2 bg-blue-800 text-white" disabled={querying} onClick={requestSms}>{gateway==='expired'?'درخواست مجدد پیامک احراز هویت':'درخواست پیامک احراز هویت'}</button></>}
- {gateway==='requested'&&<p role="status">درخواست ثبت شد. پیامک هنوز ارسال نشده و در انتظار اقدام تیم پناه است.</p>}
- {gateway==='sent'&&<p>پیامک جیبیت ارسال شده است. اعتبار لینک از زمان ارسال یک ساعت است.</p>}
- <p>در صفحه جیبیت، طبق راهنمای دوربین، کاغذ امضاشده را بدون پوشاندن صورت کنار چهره نگه دارید و این جمله را بخوانید.</p>
- <blockquote className="rounded-xl bg-blue-50 text-blue-950 p-4 font-bold">«من در حال امضای قرارداد با پلتفرم پناه هستم»</blockquote>
- <p>هزینه احراز هویت را در درگاه جیبیت پرداخت کنید. بعد از احراز هویت به همین تب برگردید تا وضعیت دوباره بررسی شود. تأیید نتیجه با پناه است.</p>
- <button type="button" className="rounded-xl px-4 py-2 bg-blue-800 text-white" disabled={querying} onClick={refreshGateway}>{querying?'در حال بررسی…':'بررسی وضعیت احراز هویت'}</button>
- <p role="status">{notice}</p></>}</section>}
+{gateway&&<section className="no-print mt-5 border border-[var(--pnh-border)] bg-[var(--pnh-surface)] rounded-[var(--pnh-radius-xl)] p-5 space-y-3.5 text-sm leading-7 text-right" dir="rtl">
+ <h3 className="font-bold text-base text-[var(--pnh-text)]">احراز هویت بایومتریک قرارداد (جیبیت)</h3>
+ {gateway==='verified'?<p className="text-[var(--pnh-success)] font-semibold m-0">احراز هویت بایومتریک شما با موفقیت تأیید شد. اکنون می‌توانید دکمه «ثبت قرارداد» را بزنید (کد پیگیری: <bdi dir="ltr">{kycInfo.reference}</bdi>).</p>:<>
+ {gateway==='failed'&&<div className="rounded-xl bg-[var(--pnh-error-bg)] border border-[var(--pnh-error-border)] text-[var(--pnh-error)] p-3.5 text-xs font-semibold">
+   <strong>احراز هویت تأیید نشد:</strong> {kycInfo.reason||'لطفاً در نور مناسب و با تصویر واضح دوباره تلاش کنید.'}
+ </div>}
+ {gateway==='payment_pending'&&<div className="rounded-xl bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] p-3.5 space-y-2 text-xs">
+   <p className="m-0 font-semibold text-[var(--pnh-text)]">مرحله تصویر/ویدیو انجام شد اما پرداخت هزینه درگاه جیبیت هنوز تکمیل نشده است.</p>
+   {kycInfo.paymentUrl&&<a href={kycInfo.paymentUrl} className="inline-block rounded-[var(--pnh-radius-pill)] px-4 py-2 bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] font-bold no-underline">تکمیل پرداخت در درگاه جیبیت</a>}
+ </div>}
+ {gateway==='pending'&&<div className="rounded-xl bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] p-3.5 space-y-2 text-xs">
+   <p className="m-0 text-[var(--pnh-text)]">درگاه احراز هویت جیبیت برای شما آماده است (اعتبار ۲۰ دقیقه). پس از تکمیل مراحل در جیبیت، به همین صفحه برگردید تا نتیجه به‌صورت خودکار ثبت شود.</p>
+   {kycInfo.gatewayLink&&<div className="flex flex-wrap gap-2">
+     <a href={kycInfo.gatewayLink} className="inline-block rounded-[var(--pnh-radius-pill)] px-4 py-2 bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] font-bold no-underline">ادامه در درگاه جیبیت</a>
+     <button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2 border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-[var(--pnh-text)] font-semibold cursor-pointer" onClick={async()=>{try{await navigator.clipboard.writeText(kycInfo.gatewayLink||'');setCopiedKycLink(true)}catch{}}}>{copiedKycLink?'لینک کپی شد ✓':'کپی لینک برای باز کردن در گوشی'}</button>
+   </div>}
+ </div>}
+ {(gateway==='waiting'||gateway==='expired'||gateway==='failed')&&<div className="space-y-3">
+   {gateway==='expired'&&<p className="m-0 text-xs text-[var(--pnh-error)] font-semibold">مهلت ۲۰ دقیقه‌ای نشست قبلی به پایان رسیده است. می‌توانید دوباره اقدام کنید.</p>}
+   {!prefill?.hasBirthDate&&<div className="space-y-1.5">
+     <label className="block text-xs font-semibold text-[var(--pnh-text-muted)]">تاریخ تولد شمسی (برای تطبیق ثبت احوال در جیبیت)</label>
+     <div className="grid grid-cols-3 gap-2">
+       <select aria-label="روز تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={kycBirth.split('/')[2]||''} onChange={e=>{const p=kycBirth.split('/');setKycBirth(`${p[0]||'1370'}/${p[1]||'01'}/${e.target.value}`)}}>
+         <option value="">روز</option>
+         {Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')).map(d=><option key={d} value={d}>{toPersianDigits(d)}</option>)}
+       </select>
+       <select aria-label="ماه تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={kycBirth.split('/')[1]||''} onChange={e=>{const p=kycBirth.split('/');setKycBirth(`${p[0]||'1370'}/${e.target.value}/${p[2]||'01'}`)}}>
+         <option value="">ماه</option>
+         {Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')).map(m=><option key={m} value={m}>{toPersianDigits(m)}</option>)}
+       </select>
+       <select aria-label="سال تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={kycBirth.split('/')[0]||''} onChange={e=>{const p=kycBirth.split('/');setKycBirth(`${e.target.value}/${p[1]||'01'}/${p[2]||'01'}`)}}>
+         <option value="">سال</option>
+         {Array.from({length:80},(_,i)=>String(1385-i)).map(y=><option key={y} value={y}>{toPersianDigits(y)}</option>)}
+       </select>
+     </div>
+   </div>}
+   <p className="m-0 text-xs text-[var(--pnh-text-muted)]">با زدن دکمه زیر، اطلاعات فرم شما ذخیره می‌شود و مستقیماً به درگاه احراز هویت بایومتریک جیبیت هدایت می‌شوید (هزینه احراز هویت در همان درگاه پرداخت می‌شود). پس از پایان، به‌صورت خودکار به همین صفحه بازمی‌گردید.</p>
+   <div className="flex flex-wrap gap-2">
+     <button type="button" className="rounded-[var(--pnh-radius-pill)] px-5 py-2.5 bg-[var(--pnh-btn-bg)] hover:bg-[var(--pnh-btn-bg-hover)] text-[var(--pnh-btn-text)] font-bold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>startKyc(false)}>{querying?'در حال اتصال به جیبیت…':gateway==='failed'||gateway==='expired'?'تلاش مجدد احراز هویت بایومتریک':'شروع احراز هویت بایومتریک در جیبیت'}</button>
+     <button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2.5 border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] font-semibold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>startKyc(true)}>دریافت لینک برای انجام با گوشی</button>
+   </div>
+ </div>}
+ {(gateway==='pending'||gateway==='payment_pending')&&<button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2 border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] font-semibold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>verifyKyc(false)}>{querying?'در حال بررسی…':'بررسی نتیجه از جیبیت'}</button>}
+ {notice&&<p role="status" className="text-xs font-semibold text-[var(--pnh-primary-text)] m-0">{notice}</p>}</>}</section>}
             <div className="no-print mt-5">
               <button
                 type="submit"

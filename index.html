@@ -34,6 +34,19 @@
         if (window.supabase && typeof window.supabase.createClient === 'function') {
           supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false}});
           window.panahContractRpc=(name,args)=>supabase.rpc(name,args);
+          window.panahContractKyc=async (body)=>{
+            const res = await fetch(SUPABASE_URL + '/functions/v1/contract-kyc', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                apikey: SUPABASE_KEY,
+                authorization: 'Bearer ' + SUPABASE_KEY,
+              },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            return { ok: res.ok, status: res.status, data };
+          };
         }
 
         // تابع تبدیل عکس امضا به فرمت قابل ذخیره (Base64)
@@ -161,6 +174,7 @@
             const term=document.getElementById('contract-term');
             const formData = {
               version:term?.dataset.version,starts:term?.dataset.starts,
+              gender: getVal('#gender'),
               full_name: fullName || 'نامشخص',
               national_id: manual?(nationalId||''):(nationalId||'نامشخص'),
               email: email || 'نامشخص',
