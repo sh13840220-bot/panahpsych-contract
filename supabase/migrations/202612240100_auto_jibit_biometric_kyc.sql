@@ -654,7 +654,7 @@ select 'rates', concat_ws('/', p.id, r.kind, r.duration_minutes), null, p.full_n
 from public.visit_rates r join public.psychologists p on p.id = r.psychologist_id
 union all
 select 'offices', o.id::text, null, p.full_name, o.name, p.status, null, concat_ws('، ', o.city, o.address), null
-from public.visit_offices o join public.psychologists p on o.id = o.psychologist_id
+from public.visit_offices o join public.psychologists p on o.psychologist_id = p.id
 union all
 select 'contracts', c.id::text, c.created_at, c.full_name,
   concat_ws(' · ',
