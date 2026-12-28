@@ -6,8 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/webp" href="/assets/images/panah_logo_light.webp" />
     <title>قرارداد همکاری پلتفرم پناه</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   </head>
   <body class="bg-[var(--bg-main)] min-h-screen">
     <div id="root"></div>
@@ -30,24 +29,48 @@
 
         const SUPABASE_URL = 'https://acacyggmexbcbuggzwba.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjYWN5Z2dtZXhiY2J1Z2d6d2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDIxOTcsImV4cCI6MjEwMTY3ODE5N30.OKsIKwfIN7c9KhAfnUKhrntONeOWFNRANJ65HZnSNBc';
-        let supabase = null;
-        if (window.supabase && typeof window.supabase.createClient === 'function') {
-          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false}});
-          window.panahContractRpc=(name,args)=>supabase.rpc(name,args);
-          window.panahContractKyc=async (body)=>{
-            const res = await fetch(SUPABASE_URL + '/functions/v1/contract-kyc', {
+
+        // فراخوانی مستقیم RPC بدون وابستگی به CDN خارجی
+        async function callRpc(name, args) {
+          try {
+            const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + encodeURIComponent(name), {
               method: 'POST',
               headers: {
                 'content-type': 'application/json',
                 apikey: SUPABASE_KEY,
                 authorization: 'Bearer ' + SUPABASE_KEY,
               },
-              body: JSON.stringify(body),
+              body: JSON.stringify(args || {}),
             });
-            const data = await res.json().catch(() => ({}));
-            return { ok: res.ok, status: res.status, data };
-          };
+            const text = await res.text();
+            let payload = null;
+            try { payload = text ? JSON.parse(text) : null; } catch (e) {}
+            if (!res.ok) {
+              return {
+                data: null,
+                error: new Error((payload && (payload.message || payload.details || payload.hint)) || ('خطای سرور (' + res.status + ')')),
+              };
+            }
+            return { data: payload, error: null };
+          } catch (err) {
+            return { data: null, error: err instanceof Error ? err : new Error('ارتباط با سرور برقرار نشد.') };
+          }
         }
+
+        window.panahContractRpc = callRpc;
+        window.panahContractKyc = async (body) => {
+          const res = await fetch(SUPABASE_URL + '/functions/v1/contract-kyc', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              apikey: SUPABASE_KEY,
+              authorization: 'Bearer ' + SUPABASE_KEY,
+            },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => ({}));
+          return { ok: res.ok, status: res.status, data };
+        };
 
         // تابع تبدیل عکس امضا به فرمت قابل ذخیره (Base64)
         const toBase64 = file => new Promise((resolve, reject) => {
@@ -57,6 +80,15 @@
           reader.onerror = error => reject(error);
         });
 
+        // پاکسازی توابع رنگی CSS4 که html2canvas قدیمی پشتیبانی نمی‌کند
+        function sanitizeColorFunctions(cssText) {
+          if (!cssText) return cssText;
+          return cssText
+            .replace(/color-mix\([^;{}]*(?:\([^()]*\)[^;{}]*)*\)/gi, '#F3F4F0')
+            .replace(/okl(?:ch|ab)\([^)]*\)/gi, '#222222')
+            .replace(/lab\([^)]*\)/gi, '#222222');
+        }
+
         let submitting = false;
         async function submitToSupabase() {
           if (submitting) return;
@@ -65,38 +97,40 @@
           const btns = document.querySelectorAll('#submitBtn, #mainSubmitBtn, button[type="submit"]');
 
           // ۱. گرفتن عکس امضا مستقیم از فایل آپلود شده یا پیش‌نمایش
-          const manual=document.getElementById('contract-term')?.dataset.manual==='yes';
-          const biometric=document.getElementById('contract-term')?.dataset.biometric==='yes';
+          const manual = document.getElementById('contract-term')?.dataset.manual === 'yes';
+          const biometric = document.getElementById('contract-term')?.dataset.biometric === 'yes';
           let signatureBase64 = '';
-          if(manual){
-            signatureBase64=document.getElementById('contract-photo')?.src||'';
-            if(!/^data:image\/(jpeg|png);base64,/.test(signatureBase64)){
-              alert('عکس خودتان با برگه امضا و تاریخ را انتخاب کنید.');submitting=false;return;
+          if (manual) {
+            signatureBase64 = document.getElementById('contract-photo')?.src || '';
+            if (!/^data:image\/(jpeg|png);base64,/.test(signatureBase64)) {
+              alert('عکس خودتان با برگه امضا و تاریخ را انتخاب کنید.');
+              submitting = false;
+              return;
             }
-          }else if(!biometric){
-          const fileInput = document.querySelector('input[type="file"]');
-          if (fileInput && fileInput.files && fileInput.files[0]) {
-            signatureBase64 = await toBase64(fileInput.files[0]);
-          } else {
-            const previewImg = document.querySelector('img[src^="data:image"]') || document.querySelector('img[src^="blob:"]');
-            if (previewImg && previewImg.src.startsWith('data:image')) {
-              signatureBase64 = previewImg.src;
-            } else if (previewImg && previewImg.src.startsWith('blob:')) {
-              try {
-                const res = await fetch(previewImg.src);
-                const blob = await res.blob();
-                signatureBase64 = await toBase64(blob);
-              } catch(e) {}
+          } else if (!biometric) {
+            const fileInput = document.querySelector('input[type="file"]');
+            if (fileInput && fileInput.files && fileInput.files[0]) {
+              signatureBase64 = await toBase64(fileInput.files[0]);
+            } else {
+              const previewImg = document.querySelector('img[src^="data:image"]') || document.querySelector('img[src^="blob:"]');
+              if (previewImg && previewImg.src.startsWith('data:image')) {
+                signatureBase64 = previewImg.src;
+              } else if (previewImg && previewImg.src.startsWith('blob:')) {
+                try {
+                  const res = await fetch(previewImg.src);
+                  const blob = await res.blob();
+                  signatureBase64 = await toBase64(blob);
+                } catch (e) {}
+              }
+            }
+
+            if (!signatureBase64) {
+              alert('لطفاً تصویر امضا یا اثر انگشت خود را آپلود کنید.');
+              submitting = false;
+              return;
             }
           }
 
-          if (!signatureBase64) {
-            alert('لطفاً تصویر امضا یا اثر انگشت خود را آپلود کنید.');
-            submitting = false;
-            return;
-          }
-
-          }
           btns.forEach(btn => {
             btn.disabled = true;
             const textSpan = btn.querySelector('span');
@@ -105,43 +139,22 @@
           });
 
           try {
-            // ۲. استخراج دقیق تمام مقادیر ورودی بر اساس نوع و مکان
-            const allInputs = Array.from(document.querySelectorAll('input, textarea, select'));
+            // ۲. استخراج دقیق تمام مقادیر ورودی بر اساس شناسه
             const getVal = (selector) => {
               const el = document.querySelector(selector);
               return el ? el.value.trim() : '';
             };
 
-            // یافتن هوشمند مقادیر
-            let fullName = getVal('#full_name') || getVal('input[name="full_name"]');
-            let email = getVal('#email') || getVal('input[type="email"]');
-            let phone = getVal('#phone') || getVal('input[type="tel"]');
-            let nationalId = getVal('#national_id') || getVal('input[name="national_id"]');
-            let fatherName = getVal('#father_name') || getVal('input[name="father_name"]');
-            let medicalId = getVal('#medical_id') || getVal('input[name="medical_id"]');
-            let sheba = getVal('#sheba') || getVal('input[name="sheba"]');
-            let address = getVal('#address') || getVal('textarea');
+            const fullName = getVal('#full_name') || getVal('input[name="full_name"]');
+            const email = getVal('#email') || getVal('input[type="email"]');
+            const phone = getVal('#phone') || getVal('input[type="tel"]');
+            const nationalId = getVal('#national_id') || getVal('input[name="national_id"]');
+            const fatherName = getVal('#father_name') || getVal('input[name="father_name"]');
+            const medicalId = getVal('#medical_id') || getVal('input[name="medical_id"]');
+            const sheba = getVal('#sheba') || getVal('input[name="sheba"]');
+            const address = getVal('#address') || getVal('textarea');
 
-            // اگر از طریق Selector پیدا نشد، به ترتیب کادرها بخوان
-            if (!fullName || !email) {
-              allInputs.forEach(inp => {
-                const val = inp.value ? inp.value.trim() : '';
-                if (!val) return;
-                const ph = (inp.placeholder || '').toLowerCase();
-                const type = (inp.type || '').toLowerCase();
-
-                if (type === 'email' || ph.includes('ایمیل')) email = val;
-                else if (type === 'tel' || ph.includes('همراه') || ph.includes('09')) phone = val;
-                else if (ph.includes('کد ملی') || ph.includes('۱۰ رقم')) nationalId = val;
-                else if (ph.includes('پدر')) fatherName = val;
-                else if (ph.includes('نظام')) medicalId = val;
-                else if (ph.includes('شبا') || ph.includes('ir')) sheba = val;
-                else if (ph.includes('آدرس') || inp.tagName === 'TEXTAREA') address = val;
-                else if (ph.includes('نام') && !fullName) fullName = val;
-              });
-            }
-
-            // ۳. ساخت فایل PDF
+            // ۳. ساخت فایل PDF بایگانی با پشتیبانی کامل از Tailwind v4
             let pdfBase64 = '';
             if (window.html2pdf) {
               try {
@@ -156,8 +169,14 @@
                     windowWidth: 960,
                     useCORS: true,
                     onclone(doc) {
+                      doc.querySelectorAll('style').forEach(st => {
+                        if (st.textContent && /(?:color-mix|oklch|oklab)\(/i.test(st.textContent)) {
+                          st.textContent = sanitizeColorFunctions(st.textContent);
+                        }
+                      });
                       const style = doc.createElement('style');
                       style.textContent = [
+                        ':root { --pnh-glass-bg:#F3F4F0 !important; }',
                         'html,body,.html2pdf__container,.html2pdf__container * {color:#222!important;background:#fff!important;border-color:#ddd!important;box-shadow:none!important;text-shadow:none!important}',
                         '.html2pdf__container .no-print {display:none!important}',
                         '.html2pdf__container main {overflow:visible!important}'
@@ -167,39 +186,52 @@
                   }
                 };
                 pdfBase64 = await window.html2pdf().set(opt).from(element).output('datauristring');
-              } catch (pdfErr) {}
+              } catch (pdfErr) {
+                console.warn('contract_pdf_generation_skipped', pdfErr);
+              }
             }
 
             // ۴. ساخت شیء داده نهایی
-            const term=document.getElementById('contract-term');
+            const term = document.getElementById('contract-term');
             const formData = {
-              version:term?.dataset.version,starts:term?.dataset.starts,
+              version: term?.dataset.version,
+              starts: term?.dataset.starts,
               gender: getVal('#gender'),
               full_name: fullName || 'نامشخص',
-              national_id: manual?(nationalId||''):(nationalId||'نامشخص'),
+              national_id: manual ? (nationalId || '') : (nationalId || 'نامشخص'),
               email: email || 'نامشخص',
               phone: phone || 'نامشخص',
               father_name: fatherName || '',
               medical_id: medicalId || '',
               sheba: sheba || '',
               address: address || '',
-              signature_data: biometric?null:signatureBase64, accepted: biometric||manual,
+              signature_data: biometric ? null : signatureBase64,
+              accepted: biometric || manual,
               pdf_data: pdfBase64
             };
 
             // ۵. ارسال به Supabase
-            if (!supabase) throw new Error("ارتباط با سرویس ثبت برقرار نشد. صفحه را دوباره باز کنید.");
-            {
-              const { data, error } = await supabase.rpc('submit_invited_contract', { invitation: new URLSearchParams(location.search).get('invite'), payload: formData });
-              if (error) throw error;
-            }
+            const { error } = await callRpc('submit_invited_contract', {
+              invitation: new URLSearchParams(location.search).get('invite'),
+              payload: formData,
+            });
+            if (error) throw error;
 
             window.dispatchEvent(new Event('panah-signed'));
-            alert(manual?'عکس و پذیرش قرارداد ثبت شد. منتظر بررسی دستی مدیریت باشید.':biometric?'پذیرش قرارداد ثبت شد. تأیید نهایی مدیریت باقی مانده است.':pdfBase64 ? 'اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.' : 'اطلاعات و امضا ثبت شدند. نسخه PDF ذخیره نشد. برای دریافت نسخه، از چاپ و خروجی PDF استفاده کنید.');
+            alert(
+              manual
+                ? 'عکس و پذیرش قرارداد ثبت شد. منتظر بررسی دستی مدیریت باشید.'
+                : biometric
+                  ? 'پذیرش قرارداد ثبت شد. تأیید نهایی مدیریت باقی مانده است.'
+                  : pdfBase64
+                    ? 'اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.'
+                    : 'اطلاعات و امضا ثبت شدند. نسخه PDF ذخیره نشد. برای دریافت نسخه، از چاپ و خروجی PDF استفاده کنید.'
+            );
             btns.forEach(btn => {
+              btn.disabled = true;
               const textSpan = btn.querySelector('span');
-              if (textSpan) textSpan.innerText = 'ثبت شد';
-              else btn.innerText = 'ثبت شد';
+              if (textSpan) textSpan.innerText = 'قرارداد ثبت شد ✓';
+              else btn.innerText = 'قرارداد ثبت شد ✓';
             });
 
           } catch (err) {
@@ -214,26 +246,28 @@
           }
           } catch (error) {
             submitting = false;
-            alert("خواندن فایل امضا ممکن نشد: " + error.message);
+            alert('خواندن فایل امضا ممکن نشد: ' + error.message);
           }
         }
 
-        // ثبت فرم
+        // ثبت فرم فقط با کلیک آگاهانه روی دکمه ثبت (جلوگیری از ارسال اتفاقی با کلید Enter)
         document.addEventListener('submit', (e) => {
           const form = document.getElementById('contractForm');
-          if (form && e.target === form && !document.getElementById('mainSubmitBtn')?.disabled) {
+          if (form && e.target === form) {
             e.preventDefault();
-            submitToSupabase();
+            const submitter = e.submitter;
+            const mainBtn = document.getElementById('mainSubmitBtn');
+            if (submitter && submitter.id === 'mainSubmitBtn' && !mainBtn?.disabled) {
+              submitToSupabase();
+            }
           }
         });
 
-        // کلیک روی دکمه‌ها
+        // کلیک روی دکمه دانلود PDF
         document.addEventListener('click', (e) => {
           const pdfBtn = e.target.closest('#downloadPdfBtn');
-          if (pdfBtn) {
-            if (window.html2pdf) {
-              window.html2pdf().from(document.body).save('Contract.pdf');
-            }
+          if (pdfBtn && window.html2pdf) {
+            window.html2pdf().from(document.querySelector('main.print-container') || document.body).save('Contract.pdf');
           }
         });
       })();

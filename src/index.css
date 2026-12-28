@@ -90,6 +90,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* تکمیل متغیرهای اختصاصی پورتال قرارداد بدون تغییر فایل مشترک tokens.css */
+:root {
+  --pnh-btn-bg-hover: #2D422A;
+  --pnh-border-strong: #8F998C;
+  --pnh-text-subtle: #667063;
+  --pnh-focus: #20301E;
+  --pnh-focus-ring: rgba(32, 48, 30, 0.2);
+  --pnh-on-error: #FFFFFF;
+  --pnh-radius-2xl: 32px;
+}
+
 /* استایل‌های اختصاصی برای دکمه‌ها و عناصر تعاملی */
 .no-print {
   transition: all 0.2s ease-in-out;

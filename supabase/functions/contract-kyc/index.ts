@@ -153,7 +153,7 @@ async function verifySessionWithJibit(
     return { state: expired ? 'expired' : session.status, reference: session.reference };
   }
 
-  return { state: 'error', code: parsed.code };
+  return { state: 'error', error: parsed.code, code: parsed.code };
 }
 
 Deno.serve(async (req: Request) => {
@@ -273,7 +273,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const result = await verifySessionWithJibit(session, jibitToken);
-    return json(result);
+    return json(result, result.state === 'error' ? 502 : 200);
   } catch (err) {
     console.warn('contract_kyc_error', err instanceof Error ? err.message : 'unknown');
     return json({ error: 'unavailable' }, 503);
