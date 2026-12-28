@@ -111,6 +111,32 @@ export default function App(){
  if(!terms)return <main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main>
  return <Contract terms={terms}/>
 }
+const persianDateFmt = new Intl.DateTimeFormat('en-US-u-ca-persian', {
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function isValidJalaliDate(str: string): boolean {
+  if (!/^13\d{2}\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(str)) return false;
+  const [y, m, d] = str.split('/').map(Number);
+  const start = new Date(Date.UTC(y + 621, 2, 18));
+  while (start.getUTCMonth() === 2 && persianDateFmt.format(start).split(' ')[0] !== `1/1/${y}`) {
+    start.setUTCDate(start.getUTCDate() + 1);
+  }
+  start.setUTCDate(start.getUTCDate() + Math.min(m - 1, 6) * 31 + Math.max(m - 7, 0) * 30 + d - 1);
+  return persianDateFmt.format(start).split(' ')[0] === `${m}/${d}/${y}`;
+}
+
+function jalaliMonthLength(yearStr: string, monthStr: string): number {
+  const m = Number(monthStr);
+  if (!m || m <= 6) return 31;
+  if (m <= 11) return 30;
+  const y = /^\d{4}$/.test(yearStr) ? yearStr : '1370';
+  return isValidJalaliDate(`${y}/12/30`) ? 30 : 29;
+}
+
 function Contract({terms}:{terms:Terms}) {
  const abroad=terms.role==='abroad'
  const prefill=terms.prefill||null
@@ -120,34 +146,47 @@ function Contract({terms}:{terms:Terms}) {
  const [kycInfo,setKycInfo]=useState<KycInfo>(terms.kyc||{state:terms.gateway||null})
  const [notice,notify]=useState('')
  const [querying,wait]=useState(false)
+ const queryingRef=React.useRef(false)
+ const [submitted,setSubmitted]=useState(false)
  const [copiedKycLink,setCopiedKycLink]=useState(false)
- const [kycBirth,setKycBirth]=useState(serverDraft?.birthDate||'')
+ const initialBirthParts=(serverDraft?.birthDate||'').split('/')
+ const [birthYear,setBirthYear]=useState(initialBirthParts[0]||'')
+ const [birthMonth,setBirthMonth]=useState(initialBirthParts[1]||'')
+ const [birthDay,setBirthDay]=useState(initialBirthParts[2]||'')
+ const kycBirth=birthYear&&birthMonth&&birthDay?`${birthYear}/${birthMonth}/${birthDay}`:''
+ const maxBirthDay=jalaliMonthLength(birthYear,birthMonth)
  const hasLock=Boolean(gateway)
+ const lockIdentity=Boolean(hasLock||abroad)
 
- async function flushServerDraft(nextFields?:Partial<DraftFields>){
-  if(!ticket||finished.current)return
+ function setQueryingState(next:boolean){
+  queryingRef.current=next
+  wait(next)
+ }
+
+ async function flushServerDraft(nextFields?:Partial<DraftFields>,force=false){
+  if(!ticket||(finished.current&&!force))return
   try{
    await rpc('save_contract_draft',{
     ticket,
     draft_input:{
-     gender:nextFields?.gender??formData.gender,
-     fatherName:nextFields?.fatherName??formData.fatherName,
-     address:nextFields?.address??formData.address,
-     systemId:nextFields?.systemId??formData.systemId,
-     birthDate:nextFields?.birthDate??kycBirth,
-     acceptedDiscipline:nextFields?.acceptedDiscipline??acceptedDiscipline,
+     gender:nextFields?.gender!==undefined?nextFields.gender:formData.gender,
+     fatherName:nextFields?.fatherName!==undefined?nextFields.fatherName:formData.fatherName,
+     address:nextFields?.address!==undefined?nextFields.address:formData.address,
+     systemId:nextFields?.systemId!==undefined?nextFields.systemId:formData.systemId,
+     birthDate:nextFields?.birthDate!==undefined?nextFields.birthDate:kycBirth,
+     acceptedDiscipline:nextFields?.acceptedDiscipline!==undefined?nextFields.acceptedDiscipline:acceptedDiscipline,
     }
    })
   }catch{}
  }
 
  async function startKyc(copyOnly=false){
-  if(querying||!ticket)return
-  if(!prefill?.hasBirthDate&&!/^13\d{2}\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(kycBirth)){
-   notify('لطفاً تاریخ تولد شمسی خود را انتخاب کنید.')
+  if(queryingRef.current||!ticket)return
+  if(!prefill?.hasBirthDate&&!isValidJalaliDate(kycBirth)){
+   notify('لطفاً سال، ماه و روز تاریخ تولد شمسی معتبر را به‌صورت کامل انتخاب کنید.')
    return
   }
-  wait(true)
+  setQueryingState(true)
   notify('')
   try{
    await flushServerDraft()
@@ -159,7 +198,8 @@ function Contract({terms}:{terms:Terms}) {
     notify('احراز هویت بایومتریک شما قبلاً تأیید شده است.')
     return
    }
-   if(!res?.ok||!d.gatewayLink){
+   const targetUrl=d.state==='payment_pending'&&d.paymentUrl?d.paymentUrl:d.gatewayLink
+   if(!res?.ok||!targetUrl){
     if(res?.status===429||d.error==='rate_limited'){
      notify('تعداد تلاش‌های امروز به سقف مجاز (۵ بار) رسیده است. فردا دوباره تلاش کنید.')
     }else if(d.error==='invalid_identity'||d.error==='provider_rejected_identity'){
@@ -176,7 +216,7 @@ function Contract({terms}:{terms:Terms}) {
    setKycInfo(prev=>({
     ...prev,
     state:nextState,
-    gatewayLink:d.gatewayLink,
+    gatewayLink:d.gatewayLink||prev.gatewayLink,
     paymentUrl:d.paymentUrl||null,
     reference:d.reference||prev.reference,
     expiresAt:d.expiresAt||prev.expiresAt,
@@ -184,25 +224,25 @@ function Contract({terms}:{terms:Terms}) {
    }))
    if(copyOnly){
     try{
-     await navigator.clipboard.writeText(d.gatewayLink)
+     await navigator.clipboard.writeText(targetUrl)
      setCopiedKycLink(true)
      notify('لینک اختصاصی احراز هویت کپی شد. می‌توانید آن را در مرورگر گوشی باز کنید و پس از پایان به همین صفحه برگردید.')
     }catch{
      notify('لینک آماده است؛ از کادر زیر کپی کنید.')
     }
    }else{
-    window.location.assign(d.gatewayLink)
+    window.location.assign(targetUrl)
    }
   }catch{
    notify('ارتباط با سامانه احراز هویت برقرار نشد. اینترنت خود را بررسی کنید.')
   }finally{
-   wait(false)
+   setQueryingState(false)
   }
  }
 
  async function verifyKyc(silent=false){
-  if(querying||!ticket)return
-  wait(true)
+  if(queryingRef.current||!ticket)return
+  setQueryingState(true)
   if(!silent)notify('')
   try{
    const res=await kycApi({action:'verify',ticket})
@@ -236,13 +276,13 @@ function Contract({terms}:{terms:Terms}) {
     if(!silent)notify('نتیجه احراز هویت هنوز از جیبیت دریافت نشده است. اگر مراحل را در گوشی انجام می‌دهید، پس از پایان دوباره بررسی کنید.')
     return
    }
-   if(!silent&&d.error){
-    notify('بررسی وضعیت انجام نشد. لحظاتی دیگر دوباره تلاش کنید.')
+   if(!silent&&(d.state==='error'||d.error||!res?.ok)){
+    notify('بررسی وضعیت از درگاه جیبیت ناموفق بود. لحظاتی دیگر دوباره تلاش کنید.')
    }
   }catch{
    if(!silent)notify('وضعیت دریافت نشد. اتصال اینترنت را بررسی کنید.')
   }finally{
-   wait(false)
+   setQueryingState(false)
   }
  }
 
@@ -278,7 +318,7 @@ function Contract({terms}:{terms:Terms}) {
   const finished=React.useRef(false)
   React.useEffect(()=>{
     let active=true
-    const finish=()=>{finished.current=true;clearDraft(draftKey);message('پیش‌نویس بعد از ثبت پاک شد.')}
+    const finish=()=>{finished.current=true;setSubmitted(true);clearDraft(draftKey);message('قرارداد با موفقیت ثبت شد و پیش‌نویس پاک شد.')}
     window.addEventListener('panah-signed',finish)
     async function restore(){
       const d=readDraft(draftKey)
@@ -289,15 +329,18 @@ function Contract({terms}:{terms:Terms}) {
           fatherName: d.fields?.fatherName || prev.fatherName,
           address: d.fields?.address || prev.address,
           systemId: (hasLock && prefill?.systemId && terms.role !== 'md') ? prev.systemId : (d.fields?.systemId || prev.systemId),
-          name: (hasLock && prefill?.name) ? prev.name : (d.fields?.name || prev.name),
+          name: (lockIdentity && prefill?.name) ? prev.name : (d.fields?.name || prev.name),
           nationalId: (hasLock && prefill?.nationalId) ? prev.nationalId : (d.fields?.nationalId || prev.nationalId),
-          phone: (hasLock && prefill?.phone) ? prev.phone : (d.fields?.phone || prev.phone),
-          email: (hasLock && prefill?.email) ? prev.email : (d.fields?.email || prev.email),
+          phone: (lockIdentity && prefill?.phone) ? prev.phone : (d.fields?.phone || prev.phone),
+          email: (lockIdentity && prefill?.email) ? prev.email : (d.fields?.email || prev.email),
           sheba: (hasLock && prefill?.sheba) ? prev.sheba : (d.fields?.sheba || prev.sheba),
           signDate: prev.signDate
         }))
         if(typeof d.acceptedDiscipline === 'boolean')setAcceptedDiscipline(d.acceptedDiscipline)
-        if(d.kycBirth && !kycBirth)setKycBirth(d.kycBirth)
+        if(d.kycBirth && !serverDraft?.birthDate){
+          const parts=String(d.kycBirth).split('/')
+          if(parts.length===3){setBirthYear(parts[0]);setBirthMonth(parts[1]);setBirthDay(parts[2])}
+        }
         message('اطلاعات پیش‌نویس بازیابی شد.')
         if(d.photo&&!terms.gateway){
           try{
@@ -341,7 +384,7 @@ function Contract({terms}:{terms:Terms}) {
   React.useEffect(()=>{
     if(!gateway||gateway==='verified'||gateway==='waiting'||gateway==='failed'||gateway==='expired')return
     let last=0
-    const check=()=>{if(!finished.current&&!document.hidden&&!querying&&Date.now()-last>3500){last=Date.now();void verifyKyc(true)}}
+    const check=()=>{if(!finished.current&&!document.hidden&&!queryingRef.current&&Date.now()-last>3500){last=Date.now();void verifyKyc(true)}}
     const timer=window.setInterval(check,8000)
     window.addEventListener('online',check)
     window.addEventListener('focus',check)
@@ -354,7 +397,7 @@ function Contract({terms}:{terms:Terms}) {
       window.removeEventListener('pageshow',check)
       document.removeEventListener('visibilitychange',check)
     }
-  },[gateway,querying])
+  },[gateway])
   if(!restored)return <p dir="rtl">در حال بازیابی اطلاعات…</p>
   // منطق آپلود عکس امضا
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -437,19 +480,20 @@ function Contract({terms}:{terms:Terms}) {
   };
 
   // چک کردن کامل بودن تمامی اطلاعات فرم، تصویر امضا و پذیرش آیین‌نامه
-  const isFormValid = Boolean((!gateway||gateway==='verified')&&
-    formData.name.trim() !== '' &&
-    formData.fatherName.trim() !== '' &&
-    (abroad||formData.nationalId.trim().length === 10) &&
-    (abroad||formData.systemId.trim() !== '') &&
-    formData.phone.trim() !== '' &&
-    formData.email.trim() !== '' &&
-    (abroad||formData.sheba.trim().length === 24) &&
-    formData.address.trim() !== '' &&
-    formData.signDate.trim() !== '' &&
-    (gateway==='verified'||signatureImage !== null) &&
-    acceptedDiscipline === true
-  );
+  const missingItems: string[] = [];
+  if (gateway && gateway !== 'verified') missingItems.push('تکمیل احراز هویت بایومتریک جیبیت');
+  if (formData.name.trim() === '') missingItems.push('نام و نام خانوادگی');
+  if (formData.fatherName.trim() === '') missingItems.push('نام پدر');
+  if (!abroad && formData.nationalId.trim().length !== 10) missingItems.push('کد ملی ۱۰ رقمی');
+  if (!abroad && formData.systemId.trim() === '') missingItems.push(terms.role === 'md' ? 'شماره نظام پزشکی' : 'شماره نظام روانشناسی');
+  if (formData.phone.trim() === '') missingItems.push(abroad ? 'شماره واتساپ' : 'شماره همراه');
+  if (formData.email.trim() === '') missingItems.push('ایمیل');
+  if (!abroad && formData.sheba.trim().length !== 24) missingItems.push('شماره شبا ۲۴ رقمی');
+  if (formData.address.trim() === '') missingItems.push('نشانی قانونی');
+  if (!gateway && signatureImage === null) missingItems.push(abroad ? 'عکس با برگه امضا و تاریخ' : 'تصویر امضا');
+  if (!acceptedDiscipline) missingItems.push('تیک پذیرش آیین‌نامه انضباطی');
+
+  const isFormValid = !submitted && missingItems.length === 0 && formData.signDate.trim() !== '';
 
   // تابع پرینت بومی مرورگر
   const handlePrint = () => {
@@ -532,7 +576,7 @@ function Contract({terms}:{terms:Terms}) {
               className="overflow-hidden"
             >
               <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
-              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود و با بازگشت از درگاه از بین نمی‌رود.'} <button type="button" className="underline" onClick={()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button></div>
+              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود و با بازگشت از درگاه از بین نمی‌رود.'} {!submitted&&<button type="button" className="underline cursor-pointer" onClick={async()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;await flushServerDraft({gender:'خانم/آقای',fatherName:'',address:'',systemId:hasLock&&prefill?.systemId&&terms.role!=='md'?prefill.systemId:'',birthDate:'',acceptedDiscipline:false},true);clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button>}</div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--pnh-border)]">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[var(--pnh-primary-strong)]" />
@@ -562,9 +606,9 @@ function Contract({terms}:{terms:Terms}) {
                       type="text"
                       placeholder="مثال: دکتر مریم سجادی"
                       value={formData.name}
-                      readOnly={Boolean(hasLock && prefill?.name)}
+                      readOnly={Boolean(lockIdentity && prefill?.name)}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.name ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${lockIdentity && prefill?.name ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -610,9 +654,9 @@ function Contract({terms}:{terms:Terms}) {
                       type="text"
                       placeholder={abroad?'+491234567890':'مثال: 09123456789'}
                       value={formData.phone}
-                      readOnly={Boolean(hasLock && prefill?.phone)}
+                      readOnly={Boolean(lockIdentity && prefill?.phone)}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.phone ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${lockIdentity && prefill?.phone ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -622,9 +666,9 @@ function Contract({terms}:{terms:Terms}) {
                       type="email"
                       placeholder="example@mail.com"
                       value={formData.email}
-                      readOnly={Boolean(hasLock && prefill?.email)}
+                      readOnly={Boolean(lockIdentity && prefill?.email)}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.email ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${lockIdentity && prefill?.email ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -837,7 +881,7 @@ function Contract({terms}:{terms:Terms}) {
             
             <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
               <span className="text-[var(--pnh-text-muted)] font-medium">
-                {formData.gender === 'خانم' ? 'خانم' : (formData.gender === 'آقای' || formData.gender === 'آقا') ? 'آقا' : 'خانم/آقای'}:
+                {formData.gender === 'خانم' ? 'خانم' : (formData.gender === 'آقای' || formData.gender === 'آقا') ? 'آقای' : 'خانم/آقای'}:
               </span>
               <span className="inline-block font-bold text-[var(--pnh-text)] border-b border-dashed border-[var(--pnh-border-strong)] pb-0.5 text-center min-w-[120px] max-w-full break-words px-1 bg-[var(--pnh-surface-elevated)] rounded">
                 {formData.name || "............................"}
@@ -1141,7 +1185,7 @@ function Contract({terms}:{terms:Terms}) {
 
         {/* نمایش وضعیت پذیرش آیین‌نامه در نسخه چاپی */}
         <div className="hidden print:block my-6 text-center text-xs font-bold text-black">
-          <div className="inline-flex items-center justify-center gap-2 border border-black/30 px-4 py-2 rounded-lg">
+          <div className="inline-flex items-center justify-center gap-2 border border-neutral-400 px-4 py-2 rounded-lg">
             <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-black text-[10px] font-black bg-white">
               {acceptedDiscipline ? "✓" : " "}
             </span>
@@ -1267,7 +1311,7 @@ function Contract({terms}:{terms:Terms}) {
                   </div>
                   {/* در حالت پرینت، اگر تصویری آپلود نشده بود، این متن رسمی چاپ شود */}
                   <div className="hidden print:flex flex-col items-center justify-center h-32">
-                    <span className="text-xs font-bold text-black/60 text-center leading-relaxed">
+                    <span className="text-xs font-bold text-neutral-600 text-center leading-relaxed">
                       {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ'}
                     </span>
                   </div>
@@ -1298,17 +1342,17 @@ function Contract({terms}:{terms:Terms}) {
    {!prefill?.hasBirthDate&&<div className="space-y-1.5">
      <label className="block text-xs font-semibold text-[var(--pnh-text-muted)]">تاریخ تولد شمسی (برای تطبیق ثبت احوال در جیبیت)</label>
      <div className="grid grid-cols-3 gap-2">
-       <select aria-label="روز تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={kycBirth.split('/')[2]||''} onChange={e=>{const p=kycBirth.split('/');setKycBirth(`${p[0]||'1370'}/${p[1]||'01'}/${e.target.value}`)}}>
+       <select aria-label="روز تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={birthDay} onChange={e=>setBirthDay(e.target.value)}>
          <option value="">روز</option>
-         {Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')).map(d=><option key={d} value={d}>{toPersianDigits(d)}</option>)}
+         {Array.from({length:maxBirthDay},(_,i)=>String(i+1).padStart(2,'0')).map(d=><option key={d} value={d}>{toPersianDigits(d)}</option>)}
        </select>
-       <select aria-label="ماه تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={kycBirth.split('/')[1]||''} onChange={e=>{const p=kycBirth.split('/');setKycBirth(`${p[0]||'1370'}/${e.target.value}/${p[2]||'01'}`)}}>
+       <select aria-label="ماه تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={birthMonth} onChange={e=>{const nextM=e.target.value;setBirthMonth(nextM);const lim=jalaliMonthLength(birthYear,nextM);if(birthDay&&Number(birthDay)>lim)setBirthDay(String(lim).padStart(2,'0'))}}>
          <option value="">ماه</option>
          {Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')).map(m=><option key={m} value={m}>{toPersianDigits(m)}</option>)}
        </select>
-       <select aria-label="سال تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={kycBirth.split('/')[0]||''} onChange={e=>{const p=kycBirth.split('/');setKycBirth(`${e.target.value}/${p[1]||'01'}/${p[2]||'01'}`)}}>
+       <select aria-label="سال تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={birthYear} onChange={e=>{const nextY=e.target.value;setBirthYear(nextY);const lim=jalaliMonthLength(nextY,birthMonth);if(birthDay&&Number(birthDay)>lim)setBirthDay(String(lim).padStart(2,'0'))}}>
          <option value="">سال</option>
-         {Array.from({length:80},(_,i)=>String(1385-i)).map(y=><option key={y} value={y}>{toPersianDigits(y)}</option>)}
+         {Array.from({length:86},(_,i)=>String(1386-i)).map(y=><option key={y} value={y}>{toPersianDigits(y)}</option>)}
        </select>
      </div>
    </div>}
@@ -1320,7 +1364,20 @@ function Contract({terms}:{terms:Terms}) {
  </div>}
  {(gateway==='pending'||gateway==='payment_pending')&&<button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2 border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] font-semibold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>verifyKyc(false)}>{querying?'در حال بررسی…':'بررسی نتیجه از جیبیت'}</button>}
  {notice&&<p role="status" className="text-xs font-semibold text-[var(--pnh-primary-text)] m-0">{notice}</p>}</>}</section>}
-            <div className="no-print mt-5">
+            <div className="no-print mt-5 space-y-3">
+              {submitted && (
+                <div role="status" className="rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-success-bg)] border border-[var(--pnh-success-border)] text-[var(--pnh-success)] p-4 text-xs sm:text-sm font-semibold space-y-2">
+                  <p className="m-0">قرارداد شما با موفقیت ثبت شد و برای تأیید نهایی به مدیریت پناه ارسال گردید.</p>
+                  <button
+                    type="button"
+                    onClick={handlePrint}
+                    className="inline-flex items-center gap-2 rounded-[var(--pnh-radius-pill)] bg-[var(--pnh-btn-bg)] hover:bg-[var(--pnh-btn-bg-hover)] text-[var(--pnh-btn-text)] px-4 py-2 text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>ذخیره / چاپ نسخه شخصی قرارداد (PDF)</span>
+                  </button>
+                </div>
+              )}
               <button
                 type="submit"
                 id="mainSubmitBtn"
@@ -1335,11 +1392,11 @@ function Contract({terms}:{terms:Terms}) {
               >
                 <div className="flex items-center gap-2.5">
                   <FileCheck className={`w-5 h-5 transition-transform ${isFormValid ? 'group-hover:scale-110' : ''}`} />
-                  <span className="tracking-wide">ثبت قرارداد</span>
+                  <span className="tracking-wide">{submitted ? 'قرارداد ثبت شد ✓' : 'ثبت قرارداد'}</span>
                 </div>
-                {!isFormValid && (!gateway||gateway==='verified') && (
-                  <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)]">
-                    {abroad?'مشخصات الزامی، عکس و پذیرش آیین‌نامه را تکمیل کنید.':'تکمیل تمام فیلدها، احراز هویت یا امضا و تیک پذیرش آیین‌نامه الزامی است'}
+                {!submitted && missingItems.length > 0 && (
+                  <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)] leading-5">
+                    موارد باقی‌مانده: {missingItems.join('، ')}
                   </span>
                 )}
               </button>
@@ -1354,7 +1411,7 @@ function Contract({terms}:{terms:Terms}) {
         <div className="flex flex-wrap gap-4 sm:gap-6">
           <span>استاندارد سند: A4 Standard</span>
           <span>حاشیه امن چاپی: 2.0cm</span>
-          <span>فونت رسمی: Vazirmatn / Inter</span>
+          <span>فونت رسمی: AbarLow / AbarMid</span>
         </div>
         <div className="flex items-center gap-2 font-medium">
           <span className="w-2 h-2 bg-[var(--pnh-success)] rounded-full animate-pulse"></span>
