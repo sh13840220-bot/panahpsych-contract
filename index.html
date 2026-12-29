@@ -151,6 +151,7 @@
             const nationalId = getVal('#national_id') || getVal('input[name="national_id"]');
             const fatherName = getVal('#father_name') || getVal('input[name="father_name"]');
             const medicalId = getVal('#medical_id') || getVal('input[name="medical_id"]');
+            const licenseId = getVal('#license_id') || getVal('input[name="license_id"]');
             const sheba = getVal('#sheba') || getVal('input[name="sheba"]');
             const address = getVal('#address') || getVal('textarea');
 
@@ -203,6 +204,7 @@
               phone: phone || 'نامشخص',
               father_name: fatherName || '',
               medical_id: medicalId || '',
+              license_id: licenseId || '',
               sheba: sheba || '',
               address: address || '',
               signature_data: biometric ? null : signatureBase64,

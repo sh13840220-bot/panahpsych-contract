@@ -44,8 +44,8 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-type Prefill={name?:string,nationalId?:string,systemId?:string,phone?:string,email?:string,sheba?:string,hasBirthDate?:boolean}
-type DraftFields={gender?:string,fatherName?:string,address?:string,systemId?:string,birthDate?:string,acceptedDiscipline?:boolean}
+type Prefill={name?:string,nationalId?:string,systemId?:string,licenseId?:string,phone?:string,email?:string,sheba?:string,hasBirthDate?:boolean}
+type DraftFields={gender?:string,fatherName?:string,address?:string,systemId?:string,licenseId?:string,birthDate?:string,acceptedDiscipline?:boolean}
 type KycInfo={state?:string|null,reference?:string|null,verifiedAt?:string|null,reason?:string|null,paymentUrl?:string|null,gatewayLink?:string|null,expiresAt?:string|null}
 type Terms={role?:string,gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string,prefill?:Prefill|null,draft?:DraftFields|null,kyc?:KycInfo|null}
 async function rpc(name:string,args:object){
@@ -173,6 +173,7 @@ function Contract({terms}:{terms:Terms}) {
      fatherName:nextFields?.fatherName!==undefined?nextFields.fatherName:formData.fatherName,
      address:nextFields?.address!==undefined?nextFields.address:formData.address,
      systemId:nextFields?.systemId!==undefined?nextFields.systemId:formData.systemId,
+     licenseId:nextFields?.licenseId!==undefined?nextFields.licenseId:formData.licenseId,
      birthDate:nextFields?.birthDate!==undefined?nextFields.birthDate:kycBirth,
      acceptedDiscipline:nextFields?.acceptedDiscipline!==undefined?nextFields.acceptedDiscipline:acceptedDiscipline,
     }
@@ -293,6 +294,7 @@ function Contract({terms}:{terms:Terms}) {
     fatherName: serverDraft?.fatherName || '',
     nationalId: prefill?.nationalId || '',
     systemId: prefill?.systemId || serverDraft?.systemId || '',
+    licenseId: prefill?.licenseId || serverDraft?.licenseId || '',
     phone: prefill?.phone || '',
     email: prefill?.email || new URLSearchParams(location.search).get('email') || '',
     address: serverDraft?.address || '',
@@ -329,6 +331,7 @@ function Contract({terms}:{terms:Terms}) {
           fatherName: d.fields?.fatherName || prev.fatherName,
           address: d.fields?.address || prev.address,
           systemId: (hasLock && prefill?.systemId && terms.role !== 'md') ? prev.systemId : (d.fields?.systemId || prev.systemId),
+          licenseId: (hasLock && prefill?.licenseId && terms.role !== 'md') ? prev.licenseId : (d.fields?.licenseId || prev.licenseId),
           name: (lockIdentity && prefill?.name) ? prev.name : (d.fields?.name || prev.name),
           nationalId: (hasLock && prefill?.nationalId) ? prev.nationalId : (d.fields?.nationalId || prev.nationalId),
           phone: (lockIdentity && prefill?.phone) ? prev.phone : (d.fields?.phone || prev.phone),
@@ -363,7 +366,7 @@ function Contract({terms}:{terms:Terms}) {
     if(!restored||finished.current||!ticket)return
     const timer=window.setTimeout(()=>{void flushServerDraft()},900)
     return ()=>window.clearTimeout(timer)
-  },[restored,ticket,formData.gender,formData.fatherName,formData.address,formData.systemId,kycBirth,acceptedDiscipline])
+  },[restored,ticket,formData.gender,formData.fatherName,formData.address,formData.systemId,formData.licenseId,kycBirth,acceptedDiscipline])
   React.useEffect(()=>{
     let active=true
     if(restored&&!finished.current&&!terms.gateway){
@@ -451,6 +454,7 @@ function Contract({terms}:{terms:Terms}) {
       fatherName: 'امیرحسین',
       nationalId: '0018947253',
       systemId: '45129-ر',
+      licenseId: '12345',
       phone: '09123456789',
       email: 'sajjadi@example.com',
       address: 'تهران، خیابان ولیعصر، بالاتر از میدان ونک، کوچه شریفی، پلاک ۱۲، واحد ۴',
@@ -469,6 +473,7 @@ function Contract({terms}:{terms:Terms}) {
       fatherName: '',
       nationalId: '',
       systemId: '',
+      licenseId: '',
       phone: '',
       email: '',
       address: '',
@@ -485,7 +490,8 @@ function Contract({terms}:{terms:Terms}) {
   if (formData.name.trim() === '') missingItems.push('نام و نام خانوادگی');
   if (formData.fatherName.trim() === '') missingItems.push('نام پدر');
   if (!abroad && formData.nationalId.trim().length !== 10) missingItems.push('کد ملی ۱۰ رقمی');
-  if (!abroad && formData.systemId.trim() === '') missingItems.push(terms.role === 'md' ? 'شماره نظام پزشکی' : 'شماره نظام روانشناسی');
+  if (!abroad && formData.systemId.trim() === '') missingItems.push(terms.role === 'md' ? 'شماره نظام پزشکی' : 'شماره عضویت نظام روانشناسی');
+  if (!abroad && formData.licenseId.trim() === '') missingItems.push(terms.role === 'md' ? 'شماره پروانه طبابت' : 'شماره پروانه اشتغال');
   if (formData.phone.trim() === '') missingItems.push(abroad ? 'شماره واتساپ' : 'شماره همراه');
   if (formData.email.trim() === '') missingItems.push('ایمیل');
   if (!abroad && formData.sheba.trim().length !== 24) missingItems.push('شماره شبا ۲۴ رقمی');
@@ -576,7 +582,7 @@ function Contract({terms}:{terms:Terms}) {
               className="overflow-hidden"
             >
               <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
-              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود و با بازگشت از درگاه از بین نمی‌رود.'} {!submitted&&<button type="button" className="underline cursor-pointer" onClick={async()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;await flushServerDraft({gender:'خانم/آقای',fatherName:'',address:'',systemId:hasLock&&prefill?.systemId&&terms.role!=='md'?prefill.systemId:'',birthDate:'',acceptedDiscipline:false},true);clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button>}</div>
+              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود و با بازگشت از درگاه از بین نمی‌رود.'} {!submitted&&<button type="button" className="underline cursor-pointer" onClick={async()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;await flushServerDraft({gender:'خانم/آقای',fatherName:'',address:'',systemId:hasLock&&prefill?.systemId&&terms.role!=='md'?prefill.systemId:'',licenseId:hasLock&&prefill?.licenseId&&terms.role!=='md'?prefill.licenseId:'',birthDate:'',acceptedDiscipline:false},true);clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button>}</div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--pnh-border)]">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[var(--pnh-primary-strong)]" />
@@ -636,7 +642,7 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{abroad?'شماره مجوز محلی (اختیاری)':terms.role==='md'?'شماره نظام پزشکی (بررسی دستی)':'شماره نظام روانشناسی'}</label>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{abroad?'شماره مجوز محلی (اختیاری)':terms.role==='md'?'شماره نظام پزشکی (بررسی دستی)':'شماره عضویت نظام روانشناسی'}</label>
                     <input
                       type="text"
                       placeholder={terms.role==='md'?'شماره نظام پزشکی':gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
@@ -645,6 +651,18 @@ function Contract({terms}:{terms:Terms}) {
                       readOnly={Boolean(hasLock && prefill?.systemId && terms.role !== 'md')}
                       onChange={(e) => setFormData({ ...formData, systemId: e.target.value })}
                       className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.systemId && terms.role !== 'md' ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{abroad?'شماره پروانه / لایسنس (اختیاری)':terms.role==='md'?'شماره پروانه طبابت':'شماره پروانه اشتغال'}</label>
+                    <input
+                      type="text"
+                      placeholder={abroad?'اختیاری':terms.role==='md'?'شماره پروانه طبابت':'شماره پروانه اشتغال'}
+                      id="license_id"
+                      value={formData.licenseId}
+                      readOnly={Boolean(hasLock && prefill?.licenseId && terms.role !== 'md')}
+                      onChange={(e) => setFormData({ ...formData, licenseId: e.target.value })}
+                      className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${hasLock && prefill?.licenseId && terms.role !== 'md' ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
                   <div>
@@ -659,7 +677,7 @@ function Contract({terms}:{terms:Terms}) {
                       className={`w-full min-h-10 border border-[var(--pnh-border)] text-[var(--pnh-text)] placeholder:text-[var(--pnh-text-subtle)] rounded-[var(--pnh-radius-md)] px-3 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[var(--pnh-focus)] focus:ring-2 focus:ring-[var(--pnh-focus-ring)] font-semibold ${lockIdentity && prefill?.phone ? 'bg-[var(--pnh-surface-muted)] cursor-not-allowed' : 'bg-[var(--pnh-surface)]'}`}
                     />
                   </div>
-                  <div>
+                  <div className="md:col-span-2">
                     <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">پست الکترونیکی (ایمیل)</label>
                     <input
                       id="email"
@@ -695,7 +713,7 @@ function Contract({terms}:{terms:Terms}) {
                       </p>
                     )}
                   </div>
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-4">
                     <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">نشانی قانونی درمانگر برای مکاتبات</label>
                     <input
                       type="text"
@@ -846,7 +864,7 @@ function Contract({terms}:{terms:Terms}) {
           </h3>
           <ul className="list-disc pr-4 sm:pr-5 space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-[var(--pnh-text-muted)] leading-relaxed font-medium">
             <li><strong>موضوع:</strong> همکاری جهت ارائه خدمات مشاوره. پناه واسطه معرفی مراجع است و مسئولیت علمی و درمانی کاملاً با درمانگر است.</li>
-            <li><strong>مدت زمان:</strong> یک سال شمسی از تاریخ امضای درمانگر. تسویه هر جلسه حداکثر ظرف ۳۰ روز تقویمی از زمان ارائه مشاوره انجام می‌شود.</li>
+            <li><strong>مدت زمان:</strong> یک سال شمسی از تاریخ امضای درمانگر. تسویه هر جلسه حداکثر ظرف ۳۰ روز کاری از زمان ارائه مشاوره انجام می‌شود.</li>
             <li><strong>امور مالی:</strong> کسر ۲۲٪ کمیسیون پناه از مبلغ هر جلسه.</li>
             <li><strong>بستر برگزاری:</strong> تأمین محل کلینیک، لینک آنلاین یا خط تلفن بر عهده خود درمانگر است.</li>
             <li><strong>تعهدات کلیدی:</strong> حفظ محرمانگی کامل اطلاعات مراجعین، رعایت اخلاق حرفه‌ای، و اطلاع‌رسانی عدم حضور از ۴۸ ساعت قبل.</li>
@@ -901,9 +919,16 @@ function Contract({terms}:{terms:Terms}) {
             </div>
 
             <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
-              <span className="text-[var(--pnh-text-muted)] font-medium">{terms.role==='md'?'نظام پزشکی':'نظام روانشناسی'}</span>
-              <span className="inline-block font-bold text-[var(--pnh-text)] border-b border-dashed border-[var(--pnh-border-strong)] pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-[var(--pnh-surface-elevated)] rounded">
+              <span className="text-[var(--pnh-text-muted)] font-medium">{abroad?'شماره مجوز محلی:':terms.role==='md'?'شماره نظام پزشکی:':'شماره عضویت نظام روانشناسی:'}</span>
+              <span className="inline-block font-bold text-[var(--pnh-text)] tabular-nums border-b border-dashed border-[var(--pnh-border-strong)] pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-[var(--pnh-surface-elevated)] rounded">
                 {formData.systemId || "........................"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 leading-7 sm:leading-8">
+              <span className="text-[var(--pnh-text-muted)] font-medium">{terms.role==='md'?'شماره پروانه طبابت:':'شماره پروانه اشتغال:'}</span>
+              <span className="inline-block font-bold text-[var(--pnh-text)] tabular-nums border-b border-dashed border-[var(--pnh-border-strong)] pb-0.5 text-center min-w-[100px] max-w-full break-all px-1 bg-[var(--pnh-surface-elevated)] rounded">
+                {formData.licenseId || "........................"}
               </span>
             </div>
 
@@ -987,7 +1012,7 @@ function Contract({terms}:{terms:Terms}) {
           <section className="article">
             <h2 className="text-[var(--pnh-primary-text)] font-extrabold text-sm sm:text-base md:text-lg border-b border-[var(--pnh-border)] pb-1 mb-1.5 sm:mb-2">ماده ۶ - نحوه تسویه حساب</h2>
             <p className="text-right sm:text-justify m-0 leading-relaxed">
-پرداخت بابت هر جلسه صرفاً به شماره شبای اعلام‌شده توسط درمانگر و حداکثر ظرف ۳۰ روز تقویمی از زمان ارائه مشاوره توسط درمانگر انجام می‌شود.
+پرداخت بابت هر جلسه صرفاً به شماره شبای اعلام‌شده توسط درمانگر و حداکثر ظرف ۳۰ روز کاری از زمان ارائه مشاوره توسط درمانگر انجام می‌شود.
               در صورت اشتباه بودن اطلاعات بانکی، مسئولیتی متوجه پناه نخواهد بود.
             </p>
           </section>
