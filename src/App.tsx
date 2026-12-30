@@ -44,21 +44,15 @@ const toPersianDigits = (str: string | number): string => {
   return str.toString().replace(/\d/g, (x) => farsiDigits[parseInt(x)]);
 };
 
-type Prefill={name?:string,nationalId?:string,systemId?:string,licenseId?:string,phone?:string,email?:string,sheba?:string,hasBirthDate?:boolean}
-type DraftFields={gender?:string,fatherName?:string,address?:string,systemId?:string,licenseId?:string,birthDate?:string,acceptedDiscipline?:boolean}
-type KycInfo={state?:string|null,reference?:string|null,verifiedAt?:string|null,reason?:string|null,paymentUrl?:string|null,gatewayLink?:string|null,expiresAt?:string|null}
-type Terms={role?:string,gateway?:string|null,postal:string,version:string,starts:string,start:string,end:string,prefill?:Prefill|null,draft?:DraftFields|null,kyc?:KycInfo|null}
+type Prefill={name?:string,nationalId?:string,systemId?:string,licenseId?:string,phone?:string,email?:string,sheba?:string}
+type DraftFields={gender?:string,fatherName?:string,address?:string,systemId?:string,licenseId?:string,acceptedDiscipline?:boolean}
+type Terms={role?:string,postal:string,version:string,starts:string,start:string,end:string,prefill?:Prefill|null,draft?:DraftFields|null}
 async function rpc(name:string,args:object){
  const api=(window as any).panahContractRpc
  if(!api)throw Error('offline')
  const {data,error}=await api(name,args)
  if(error||!data)throw Error('invalid')
  return data
-}
-async function kycApi(body:object){
- const api=(window as any).panahContractKyc
- if(!api)throw Error('offline')
- return await api(body)
 }
 function Correction({ticket}:{ticket:string}){
  const [form,set]=useState<{fields:string[],note:string}|null>(null)
@@ -111,57 +105,14 @@ export default function App(){
  if(!terms)return <main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main>
  return <Contract terms={terms}/>
 }
-const persianDateFmt = new Intl.DateTimeFormat('en-US-u-ca-persian', {
-  day: 'numeric',
-  month: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function isValidJalaliDate(str: string): boolean {
-  if (!/^13\d{2}\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(str)) return false;
-  const [y, m, d] = str.split('/').map(Number);
-  const start = new Date(Date.UTC(y + 621, 2, 18));
-  while (start.getUTCMonth() === 2 && persianDateFmt.format(start).split(' ')[0] !== `1/1/${y}`) {
-    start.setUTCDate(start.getUTCDate() + 1);
-  }
-  start.setUTCDate(start.getUTCDate() + Math.min(m - 1, 6) * 31 + Math.max(m - 7, 0) * 30 + d - 1);
-  return persianDateFmt.format(start).split(' ')[0] === `${m}/${d}/${y}`;
-}
-
-function jalaliMonthLength(yearStr: string, monthStr: string): number {
-  const m = Number(monthStr);
-  if (!m || m <= 6) return 31;
-  if (m <= 11) return 30;
-  const y = /^\d{4}$/.test(yearStr) ? yearStr : '1370';
-  return isValidJalaliDate(`${y}/12/30`) ? 30 : 29;
-}
-
 function Contract({terms}:{terms:Terms}) {
  const abroad=terms.role==='abroad'
  const prefill=terms.prefill||null
  const serverDraft=terms.draft||null
  const ticket=new URLSearchParams(location.search).get('invite')||''
- const [gateway,status]=useState<string|null|undefined>(terms.gateway)
- const [kycInfo,setKycInfo]=useState<KycInfo>(terms.kyc||{state:terms.gateway||null})
- const [notice,notify]=useState('')
- const [querying,wait]=useState(false)
- const queryingRef=React.useRef(false)
  const [submitted,setSubmitted]=useState(false)
- const [copiedKycLink,setCopiedKycLink]=useState(false)
- const initialBirthParts=(serverDraft?.birthDate||'').split('/')
- const [birthYear,setBirthYear]=useState(initialBirthParts[0]||'')
- const [birthMonth,setBirthMonth]=useState(initialBirthParts[1]||'')
- const [birthDay,setBirthDay]=useState(initialBirthParts[2]||'')
- const kycBirth=birthYear&&birthMonth&&birthDay?`${birthYear}/${birthMonth}/${birthDay}`:''
- const maxBirthDay=jalaliMonthLength(birthYear,birthMonth)
- const hasLock=Boolean(gateway)
- const lockIdentity=Boolean(hasLock||abroad)
-
- function setQueryingState(next:boolean){
-  queryingRef.current=next
-  wait(next)
- }
+ const hasLock=Boolean(prefill && !abroad)
+ const lockIdentity=Boolean(prefill)
 
  async function flushServerDraft(nextFields?:Partial<DraftFields>,force=false){
   if(!ticket||(finished.current&&!force))return
@@ -174,117 +125,10 @@ function Contract({terms}:{terms:Terms}) {
      address:nextFields?.address!==undefined?nextFields.address:formData.address,
      systemId:nextFields?.systemId!==undefined?nextFields.systemId:formData.systemId,
      licenseId:nextFields?.licenseId!==undefined?nextFields.licenseId:formData.licenseId,
-     birthDate:nextFields?.birthDate!==undefined?nextFields.birthDate:kycBirth,
      acceptedDiscipline:nextFields?.acceptedDiscipline!==undefined?nextFields.acceptedDiscipline:acceptedDiscipline,
     }
    })
   }catch{}
- }
-
- async function startKyc(copyOnly=false){
-  if(queryingRef.current||!ticket)return
-  if(!prefill?.hasBirthDate&&!isValidJalaliDate(kycBirth)){
-   notify('لطفاً سال، ماه و روز تاریخ تولد شمسی معتبر را به‌صورت کامل انتخاب کنید.')
-   return
-  }
-  setQueryingState(true)
-  notify('')
-  try{
-   await flushServerDraft()
-   const res=await kycApi({action:'start',ticket,birthDate:prefill?.hasBirthDate?undefined:kycBirth})
-   const d=res?.data||{}
-   if(d.state==='verified'){
-    status('verified')
-    setKycInfo(prev=>({...prev,state:'verified',reference:d.reference||prev.reference,verifiedAt:d.verifiedAt||prev.verifiedAt,reason:null}))
-    notify('احراز هویت بایومتریک شما قبلاً تأیید شده است.')
-    return
-   }
-   const targetUrl=d.state==='payment_pending'&&d.paymentUrl?d.paymentUrl:d.gatewayLink
-   if(!res?.ok||!targetUrl){
-    if(res?.status===429||d.error==='rate_limited'){
-     notify('تعداد تلاش‌های امروز به سقف مجاز (۵ بار) رسیده است. فردا دوباره تلاش کنید.')
-    }else if(d.error==='invalid_identity'||d.error==='provider_rejected_identity'){
-     notify('کد ملی یا تاریخ تولد با اطلاعات ثبت‌احوال همخوانی ندارد. لطفاً با پشتیبانی تماس بگیرید.')
-    }else if(d.error==='keys_missing'){
-     notify('تنظیمات درگاه احراز هویت هنوز کامل نشده است.')
-    }else{
-     notify('دریافت لینک احراز هویت از جیبیت انجام نشد. لحظاتی دیگر دوباره تلاش کنید.')
-    }
-    return
-   }
-   const nextState=d.state==='payment_pending'?'payment_pending':'pending'
-   status(nextState)
-   setKycInfo(prev=>({
-    ...prev,
-    state:nextState,
-    gatewayLink:d.gatewayLink||prev.gatewayLink,
-    paymentUrl:d.paymentUrl||null,
-    reference:d.reference||prev.reference,
-    expiresAt:d.expiresAt||prev.expiresAt,
-    reason:null
-   }))
-   if(copyOnly){
-    try{
-     await navigator.clipboard.writeText(targetUrl)
-     setCopiedKycLink(true)
-     notify('لینک اختصاصی احراز هویت کپی شد. می‌توانید آن را در مرورگر گوشی باز کنید و پس از پایان به همین صفحه برگردید.')
-    }catch{
-     notify('لینک آماده است؛ از کادر زیر کپی کنید.')
-    }
-   }else{
-    window.location.assign(targetUrl)
-   }
-  }catch{
-   notify('ارتباط با سامانه احراز هویت برقرار نشد. اینترنت خود را بررسی کنید.')
-  }finally{
-   setQueryingState(false)
-  }
- }
-
- async function verifyKyc(silent=false){
-  if(queryingRef.current||!ticket)return
-  setQueryingState(true)
-  if(!silent)notify('')
-  try{
-   const res=await kycApi({action:'verify',ticket})
-   const d=res?.data||{}
-   if(d.state==='verified'){
-    status('verified')
-    setKycInfo(prev=>({...prev,state:'verified',reference:d.reference||prev.reference,verifiedAt:d.verifiedAt||prev.verifiedAt,reason:null,paymentUrl:null}))
-    notify('')
-    return
-   }
-   if(d.state==='payment_pending'){
-    status('payment_pending')
-    setKycInfo(prev=>({...prev,state:'payment_pending',paymentUrl:d.paymentUrl||prev.paymentUrl,reference:d.reference||prev.reference}))
-    if(!silent)notify('پرداخت هزینه احراز هویت در درگاه جیبیت هنوز تکمیل نشده است.')
-    return
-   }
-   if(d.state==='failed'){
-    status('failed')
-    setKycInfo(prev=>({...prev,state:'failed',reason:d.reason||'احراز هویت تأیید نشد.',reference:d.reference||prev.reference,paymentUrl:null}))
-    notify('')
-    return
-   }
-   if(d.state==='expired'){
-    status('expired')
-    setKycInfo(prev=>({...prev,state:'expired',paymentUrl:null,gatewayLink:null}))
-    if(!silent)notify('مهلت ۲۰ دقیقه‌ای این نشست احراز هویت تمام شده است. می‌توانید دوباره تلاش کنید.')
-    return
-   }
-   if(d.state==='pending'){
-    status('pending')
-    if(!silent)notify('نتیجه احراز هویت هنوز از جیبیت دریافت نشده است. اگر مراحل را در گوشی انجام می‌دهید، پس از پایان دوباره بررسی کنید.')
-    return
-   }
-   if(!silent&&(d.state==='error'||d.error||!res?.ok)){
-    notify('بررسی وضعیت از درگاه جیبیت ناموفق بود. لحظاتی دیگر دوباره تلاش کنید.')
-   }
-  }catch{
-   if(!silent)notify('وضعیت دریافت نشد. اتصال اینترنت را بررسی کنید.')
-  }finally{
-   setQueryingState(false)
-  }
  }
 
   // مشخصات درمانگر
@@ -310,7 +154,7 @@ function Contract({terms}:{terms:Terms}) {
   // وضعیت پذیرش آیین‌نامه انضباطی
   const [acceptedDiscipline, setAcceptedDiscipline] = useState(Boolean(serverDraft?.acceptedDiscipline));
 
-  // تصویر امضا و اثر انگشت درمانگر
+  // تصویر امضای درمانگر
   const [signatureImage, setSignatureImage] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -340,12 +184,8 @@ function Contract({terms}:{terms:Terms}) {
           signDate: prev.signDate
         }))
         if(typeof d.acceptedDiscipline === 'boolean')setAcceptedDiscipline(d.acceptedDiscipline)
-        if(d.kycBirth && !serverDraft?.birthDate){
-          const parts=String(d.kycBirth).split('/')
-          if(parts.length===3){setBirthYear(parts[0]);setBirthMonth(parts[1]);setBirthDay(parts[2])}
-        }
         message('اطلاعات پیش‌نویس بازیابی شد.')
-        if(d.photo&&!terms.gateway){
+        if(d.photo){
           try{
             const files=await loadFiles(draftKey)
             const photo=await files.photo.text()
@@ -360,53 +200,26 @@ function Contract({terms}:{terms:Terms}) {
   },[draftKey])
   const warn=()=>message('ذخیره موقت کامل نشد. صفحه را باز نگه دارید.')
   React.useLayoutEffect(()=>{
-    if(restored&&!finished.current)try{saveDraft(draftKey,{fields:formData,acceptedDiscipline,kycBirth,photo:!!signatureImage})}catch{warn()}
-  },[restored,draftKey,formData,acceptedDiscipline,kycBirth,signatureImage])
+    if(restored&&!finished.current)try{saveDraft(draftKey,{fields:formData,acceptedDiscipline,photo:!!signatureImage})}catch{warn()}
+  },[restored,draftKey,formData,acceptedDiscipline,signatureImage])
   React.useEffect(()=>{
     if(!restored||finished.current||!ticket)return
     const timer=window.setTimeout(()=>{void flushServerDraft()},900)
     return ()=>window.clearTimeout(timer)
-  },[restored,ticket,formData.gender,formData.fatherName,formData.address,formData.systemId,formData.licenseId,kycBirth,acceptedDiscipline])
+  },[restored,ticket,formData.gender,formData.fatherName,formData.address,formData.systemId,formData.licenseId,acceptedDiscipline])
   React.useEffect(()=>{
     let active=true
-    if(restored&&!finished.current&&!terms.gateway){
+    if(restored&&!finished.current){
       void saveFiles(draftKey,signatureImage?{photo:new File([signatureImage],'photo') }:{},()=>active&&!finished.current).catch(()=>{if(active)warn()})
     }
     return ()=>{active=false}
-  },[restored,draftKey,signatureImage,terms.gateway])
-  React.useEffect(()=>{
-    if(!restored)return
-    const params=new URLSearchParams(location.search)
-    if(params.get('kyc')==='callback'&&gateway&&gateway!=='verified'){
-      void verifyKyc(false)
-      params.delete('kyc')
-      const clean=location.pathname+(params.toString()?'?'+params.toString():'')+location.hash
-      history.replaceState(null,'',clean)
-    }
-  },[restored])
-  React.useEffect(()=>{
-    if(!gateway||gateway==='verified'||gateway==='waiting'||gateway==='failed'||gateway==='expired')return
-    let last=0
-    const check=()=>{if(!finished.current&&!document.hidden&&!queryingRef.current&&Date.now()-last>3500){last=Date.now();void verifyKyc(true)}}
-    const timer=window.setInterval(check,8000)
-    window.addEventListener('online',check)
-    window.addEventListener('focus',check)
-    window.addEventListener('pageshow',check)
-    document.addEventListener('visibilitychange',check)
-    return ()=>{
-      window.clearInterval(timer)
-      window.removeEventListener('online',check)
-      window.removeEventListener('focus',check)
-      window.removeEventListener('pageshow',check)
-      document.removeEventListener('visibilitychange',check)
-    }
-  },[gateway])
+  },[restored,draftKey,signatureImage])
   if(!restored)return <p dir="rtl">در حال بازیابی اطلاعات…</p>
   // منطق آپلود عکس امضا
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if(abroad&&(!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
+      if((!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
         setSignatureImage(null)
         window.alert('عکس JPG یا PNG حداکثر ۵ مگابایت انتخاب کنید.')
         return
@@ -433,7 +246,7 @@ function Contract({terms}:{terms:Terms}) {
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      if(abroad&&(!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
+      if((!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
         setSignatureImage(null)
         window.alert('عکس JPG یا PNG حداکثر ۵ مگابایت انتخاب کنید.')
         return
@@ -486,7 +299,6 @@ function Contract({terms}:{terms:Terms}) {
 
   // چک کردن کامل بودن تمامی اطلاعات فرم، تصویر امضا و پذیرش آیین‌نامه
   const missingItems: string[] = [];
-  if (gateway && gateway !== 'verified') missingItems.push('تکمیل احراز هویت بایومتریک جیبیت');
   if (formData.name.trim() === '') missingItems.push('نام و نام خانوادگی');
   if (formData.fatherName.trim() === '') missingItems.push('نام پدر');
   if (!abroad && formData.nationalId.trim().length !== 10) missingItems.push('کد ملی ۱۰ رقمی');
@@ -496,7 +308,7 @@ function Contract({terms}:{terms:Terms}) {
   if (formData.email.trim() === '') missingItems.push('ایمیل');
   if (!abroad && formData.sheba.trim().length !== 24) missingItems.push('شماره شبا ۲۴ رقمی');
   if (formData.address.trim() === '') missingItems.push('نشانی قانونی');
-  if (!gateway && signatureImage === null) missingItems.push(abroad ? 'عکس با برگه امضا و تاریخ' : 'تصویر امضا');
+  if (signatureImage === null) missingItems.push(abroad ? 'عکس با برگه امضا و تاریخ' : 'تصویر امضا');
   if (!acceptedDiscipline) missingItems.push('تیک پذیرش آیین‌نامه انضباطی');
 
   const isFormValid = !submitted && missingItems.length === 0 && formData.signDate.trim() !== '';
@@ -582,7 +394,7 @@ function Contract({terms}:{terms:Terms}) {
               className="overflow-hidden"
             >
               <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
-              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود و با بازگشت از درگاه از بین نمی‌رود.'} {!submitted&&<button type="button" className="underline cursor-pointer" onClick={async()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;await flushServerDraft({gender:'خانم/آقای',fatherName:'',address:'',systemId:hasLock&&prefill?.systemId&&terms.role!=='md'?prefill.systemId:'',licenseId:hasLock&&prefill?.licenseId&&terms.role!=='md'?prefill.licenseId:'',birthDate:'',acceptedDiscipline:false},true);clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button>}</div>
+              <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود.'} {!submitted&&<button type="button" className="underline cursor-pointer" onClick={async()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;await flushServerDraft({gender:'خانم/آقای',fatherName:'',address:'',systemId:hasLock&&prefill?.systemId&&terms.role!=='md'?prefill.systemId:'',licenseId:hasLock&&prefill?.licenseId&&terms.role!=='md'?prefill.licenseId:'',acceptedDiscipline:false},true);clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button>}</div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--pnh-border)]">
                   <div className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[var(--pnh-primary-strong)]" />
@@ -645,7 +457,7 @@ function Contract({terms}:{terms:Terms}) {
                     <label className="block text-xs text-[var(--pnh-text-muted)] font-semibold mb-1">{abroad?'شماره مجوز محلی (اختیاری)':terms.role==='md'?'شماره نظام پزشکی (بررسی دستی)':'شماره عضویت نظام روانشناسی'}</label>
                     <input
                       type="text"
-                      placeholder={terms.role==='md'?'شماره نظام پزشکی':gateway?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
+                      placeholder={terms.role==='md'?'شماره نظام پزشکی':hasLock?"فقط شماره عضویت ثبت‌شده در درخواست":"شماره عضویت"}
                       id="medical_id"
                       value={formData.systemId}
                       readOnly={Boolean(hasLock && prefill?.systemId && terms.role !== 'md')}
@@ -725,7 +537,7 @@ function Contract({terms}:{terms:Terms}) {
                     />
                   </div>
                   <div className="md:col-span-2">
-<div id="contract-term" data-manual={abroad?'yes':'no'} data-biometric={gateway==='verified'?'yes':'no'} data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
+<div id="contract-term" data-manual={abroad?'yes':'no'} data-version={terms.version} data-starts={terms.starts}>تاریخ امضا به وقت تهران · <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
 
 
 
@@ -1189,6 +1001,7 @@ function Contract({terms}:{terms:Terms}) {
           <label className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none bg-[var(--pnh-surface)] border border-[var(--pnh-border)] hover:border-[var(--pnh-primary-strong)] hover:bg-[var(--pnh-surface-elevated)] py-2.5 px-3.5 sm:py-3 sm:px-6 rounded-[var(--pnh-radius-lg)] transition-all shadow-[var(--pnh-shadow-sm)] max-w-full">
             <input
               type="checkbox"
+              id="contract-accepted"
               checked={acceptedDiscipline}
               onChange={(e) => setAcceptedDiscipline(e.target.checked)}
               className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--pnh-primary-strong)] border-[var(--pnh-border-strong)] rounded focus:ring-[var(--pnh-focus-ring)] cursor-pointer accent-[var(--pnh-btn-bg)] shrink-0"
@@ -1218,61 +1031,12 @@ function Contract({terms}:{terms:Terms}) {
           </div>
         </div>
 
-        {/* بخش کادرهای امضا و اثر انگشت درمانگر */}
+        {/* بخش کادرهای امضای درمانگر */}
         <div className="page-break-inside-avoid signatures mt-12 pt-8 border-t-2 border-[var(--pnh-border)] relative z-10">
           <div className="max-w-md mx-auto text-center">
             {abroad&&<p className="p-4 rounded-xl border leading-8">روی برگه سفید امضا کنید و تاریخ قرارداد، <bdi>{toPersianDigits(terms.start)}</bdi>، را کنار آن بنویسید. برگه را کنار صورتتان بگیرید و از خودتان عکس بگیرید. چهره، امضا و تاریخ باید در یک عکس واضح باشند. عکس را مدیریت پناه به‌صورت دستی بررسی می‌کند. فرمت JPG یا PNG تا ۵ مگابایت.</p>}
-            {gateway ? (
-              <div className="rounded-[var(--pnh-radius-xl)] border-2 border-[var(--pnh-border-strong)] bg-[var(--pnh-surface)] p-5 text-right space-y-2.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 font-extrabold text-sm text-[var(--pnh-primary-text)]">
-                    <Shield className="w-5 h-5 text-[var(--pnh-primary-strong)] shrink-0" />
-                    <span>
-                      {gateway === 'verified'
-                        ? 'گواهی امضای الکترونیکی و احراز هویت بایومتریک (جیبیت)'
-                        : 'وضعیت احراز هویت بایومتریک قرارداد'}
-                    </span>
-                  </div>
-                  {gateway === 'verified' && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border border-[var(--pnh-success-border)] px-3 py-0.5 text-xs font-bold">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      <span>تأییدشده</span>
-                    </span>
-                  )}
-                </div>
-                {gateway === 'verified' ? (
-                  <div className="text-xs leading-7 text-[var(--pnh-text)] space-y-1">
-                    <p className="m-0">
-                      هویت امضاکننده، تطبیق چهره با پایگاه ثبت احوال و زنده‌بودن تصویر از طریق درگاه احراز هویت بایومتریک جیبیت احراز و تأیید شده است.
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-[var(--pnh-border)] text-[11px]">
-                      <div><strong>نام و نام خانوادگی:</strong> {formData.name || '—'}</div>
-                      <div className="tabular-nums"><strong>کد ملی:</strong> {formData.nationalId || '—'}</div>
-                      <div className="tabular-nums"><strong>شماره گواهی جیبیت:</strong> <bdi dir="ltr">{kycInfo.reference || '—'}</bdi></div>
-                      <div><strong>بازه قرارداد:</strong> <bdi>{toPersianDigits(terms.start)}</bdi> تا <bdi>{toPersianDigits(terms.end)}</bdi></div>
-                      {kycInfo.verifiedAt && (
-                        <div className="sm:col-span-2">
-                          <strong>زمان تأیید:</strong>{' '}
-                          {new Date(kycInfo.verifiedAt).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="m-0 text-xs text-[var(--pnh-text-muted)] leading-6">
-                    {gateway === 'failed'
-                      ? 'احراز هویت بایومتریک تأیید نشد. لطفاً از بخش زیر دوباره اقدام کنید.'
-                      : gateway === 'payment_pending'
-                        ? 'در انتظار تکمیل پرداخت هزینه احراز هویت در درگاه جیبیت.'
-                        : gateway === 'pending'
-                          ? 'در انتظار تکمیل احراز هویت بایومتریک در درگاه جیبیت.'
-                          : gateway === 'expired'
-                            ? 'مهلت نشست قبلی احراز هویت تمام شده است.'
-                            : 'برای امضای الکترونیکی قرارداد، احراز هویت بایومتریک در درگاه جیبیت الزامی است.'}
-                  </p>
-                )}
-              </div>
-            ) : (<div 
+            <p className="no-print text-sm mb-3">پس از ثبت، اطلاعات و امضای شما برای تأیید نهایی مدیریت پناه ارسال می‌شود.</p>
+            <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
@@ -1288,7 +1052,7 @@ function Contract({terms}:{terms:Terms}) {
                 <div className="relative w-full flex flex-col items-center justify-center">
                   <img 
                     id="contract-photo" src={signatureImage} 
-                    alt={abroad?'عکس متقاضی با برگه امضا و تاریخ':'امضا و اثر انگشت درمانگر به همراه تاریخ'} 
+                    alt={abroad?'عکس متقاضی با برگه امضا و تاریخ':'امضای درمانگر به همراه تاریخ'}
                     className="max-h-40 object-contain rounded-lg"
                   />
                   {/* نشانگر انیمیشنی تایید آپلود */}
@@ -1299,7 +1063,7 @@ function Contract({terms}:{terms:Terms}) {
                     className="no-print absolute -top-3 -right-3 bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border border-[var(--pnh-success-border)] rounded-full p-1.5 shadow-[var(--pnh-shadow-sm)] flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold pointer-events-none"
                   >
                     <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    <span className="text-[11px]">تصویر تایید شد</span>
+                    <span className="text-[11px]">تصویر انتخاب شد</span>
                   </motion.div>
 
                   {/* دکمه حذف تصویر */}
@@ -1321,74 +1085,29 @@ function Contract({terms}:{terms:Terms}) {
                     id="signature_file"
                     type="file" 
                     required
-                    accept={abroad?'image/jpeg,image/png':'image/*'} 
+                    accept="image/jpeg,image/png"
                     onChange={handleFileChange} 
                     className="hidden" 
                   />
                   <div className="no-print flex flex-col items-center">
                     <Upload className="w-8 h-8 text-[var(--pnh-text-subtle)] mb-3 transition-colors group-hover:text-[var(--pnh-primary-strong)]" />
                     <span className="text-sm font-bold text-[var(--pnh-text)] text-center leading-relaxed">
-                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ'}
+                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضای درمانگر به همراه تاریخ'}
                     </span>
                     <span className="text-xs text-[var(--pnh-text-muted)] mt-2 font-medium">
-                      برای ارسال عکس، کلیک کنید یا فایل را به اینجا بکشید
+                      عکس JPG یا PNG تا ۵ مگابایت را انتخاب کنید یا اینجا بکشید
                     </span>
                   </div>
                   {/* در حالت پرینت، اگر تصویری آپلود نشده بود، این متن رسمی چاپ شود */}
                   <div className="hidden print:flex flex-col items-center justify-center h-32">
                     <span className="text-xs font-bold text-neutral-600 text-center leading-relaxed">
-                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضا و اثر انگشت درمانگر به همراه تاریخ'}
+                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضای درمانگر به همراه تاریخ'}
                     </span>
                   </div>
                 </label>
               )}
             </div>
 
-            )}
-{gateway&&<section className="no-print mt-5 border border-[var(--pnh-border)] bg-[var(--pnh-surface)] rounded-[var(--pnh-radius-xl)] p-5 space-y-3.5 text-sm leading-7 text-right" dir="rtl">
- <h3 className="font-bold text-base text-[var(--pnh-text)]">احراز هویت بایومتریک قرارداد (جیبیت)</h3>
- {gateway==='verified'?<p className="text-[var(--pnh-success)] font-semibold m-0">احراز هویت بایومتریک شما با موفقیت تأیید شد. اکنون می‌توانید دکمه «ثبت قرارداد» را بزنید (کد پیگیری: <bdi dir="ltr">{kycInfo.reference}</bdi>).</p>:<>
- {gateway==='failed'&&<div className="rounded-xl bg-[var(--pnh-error-bg)] border border-[var(--pnh-error-border)] text-[var(--pnh-error)] p-3.5 text-xs font-semibold">
-   <strong>احراز هویت تأیید نشد:</strong> {kycInfo.reason||'لطفاً در نور مناسب و با تصویر واضح دوباره تلاش کنید.'}
- </div>}
- {gateway==='payment_pending'&&<div className="rounded-xl bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] p-3.5 space-y-2 text-xs">
-   <p className="m-0 font-semibold text-[var(--pnh-text)]">مرحله تصویر/ویدیو انجام شد اما پرداخت هزینه درگاه جیبیت هنوز تکمیل نشده است.</p>
-   {kycInfo.paymentUrl&&<a href={kycInfo.paymentUrl} className="inline-block rounded-[var(--pnh-radius-pill)] px-4 py-2 bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] font-bold no-underline">تکمیل پرداخت در درگاه جیبیت</a>}
- </div>}
- {gateway==='pending'&&<div className="rounded-xl bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] p-3.5 space-y-2 text-xs">
-   <p className="m-0 text-[var(--pnh-text)]">درگاه احراز هویت جیبیت برای شما آماده است (اعتبار ۲۰ دقیقه). پس از تکمیل مراحل در جیبیت، به همین صفحه برگردید تا نتیجه به‌صورت خودکار ثبت شود.</p>
-   {kycInfo.gatewayLink&&<div className="flex flex-wrap gap-2">
-     <a href={kycInfo.gatewayLink} className="inline-block rounded-[var(--pnh-radius-pill)] px-4 py-2 bg-[var(--pnh-btn-bg)] text-[var(--pnh-btn-text)] font-bold no-underline">ادامه در درگاه جیبیت</a>
-     <button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2 border border-[var(--pnh-border)] bg-[var(--pnh-surface)] text-[var(--pnh-text)] font-semibold cursor-pointer" onClick={async()=>{try{await navigator.clipboard.writeText(kycInfo.gatewayLink||'');setCopiedKycLink(true)}catch{}}}>{copiedKycLink?'لینک کپی شد ✓':'کپی لینک برای باز کردن در گوشی'}</button>
-   </div>}
- </div>}
- {(gateway==='waiting'||gateway==='expired'||gateway==='failed')&&<div className="space-y-3">
-   {gateway==='expired'&&<p className="m-0 text-xs text-[var(--pnh-error)] font-semibold">مهلت ۲۰ دقیقه‌ای نشست قبلی به پایان رسیده است. می‌توانید دوباره اقدام کنید.</p>}
-   {!prefill?.hasBirthDate&&<div className="space-y-1.5">
-     <label className="block text-xs font-semibold text-[var(--pnh-text-muted)]">تاریخ تولد شمسی (برای تطبیق ثبت احوال در جیبیت)</label>
-     <div className="grid grid-cols-3 gap-2">
-       <select aria-label="روز تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={birthDay} onChange={e=>setBirthDay(e.target.value)}>
-         <option value="">روز</option>
-         {Array.from({length:maxBirthDay},(_,i)=>String(i+1).padStart(2,'0')).map(d=><option key={d} value={d}>{toPersianDigits(d)}</option>)}
-       </select>
-       <select aria-label="ماه تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={birthMonth} onChange={e=>{const nextM=e.target.value;setBirthMonth(nextM);const lim=jalaliMonthLength(birthYear,nextM);if(birthDay&&Number(birthDay)>lim)setBirthDay(String(lim).padStart(2,'0'))}}>
-         <option value="">ماه</option>
-         {Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')).map(m=><option key={m} value={m}>{toPersianDigits(m)}</option>)}
-       </select>
-       <select aria-label="سال تولد" className="min-h-10 bg-[var(--pnh-surface-elevated)] border border-[var(--pnh-border)] rounded-lg px-2 text-xs text-center" value={birthYear} onChange={e=>{const nextY=e.target.value;setBirthYear(nextY);const lim=jalaliMonthLength(nextY,birthMonth);if(birthDay&&Number(birthDay)>lim)setBirthDay(String(lim).padStart(2,'0'))}}>
-         <option value="">سال</option>
-         {Array.from({length:86},(_,i)=>String(1386-i)).map(y=><option key={y} value={y}>{toPersianDigits(y)}</option>)}
-       </select>
-     </div>
-   </div>}
-   <p className="m-0 text-xs text-[var(--pnh-text-muted)]">با زدن دکمه زیر، اطلاعات فرم شما ذخیره می‌شود و مستقیماً به درگاه احراز هویت بایومتریک جیبیت هدایت می‌شوید (هزینه احراز هویت در همان درگاه پرداخت می‌شود). پس از پایان، به‌صورت خودکار به همین صفحه بازمی‌گردید.</p>
-   <div className="flex flex-wrap gap-2">
-     <button type="button" className="rounded-[var(--pnh-radius-pill)] px-5 py-2.5 bg-[var(--pnh-btn-bg)] hover:bg-[var(--pnh-btn-bg-hover)] text-[var(--pnh-btn-text)] font-bold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>startKyc(false)}>{querying?'در حال اتصال به جیبیت…':gateway==='failed'||gateway==='expired'?'تلاش مجدد احراز هویت بایومتریک':'شروع احراز هویت بایومتریک در جیبیت'}</button>
-     <button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2.5 border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] font-semibold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>startKyc(true)}>دریافت لینک برای انجام با گوشی</button>
-   </div>
- </div>}
- {(gateway==='pending'||gateway==='payment_pending')&&<button type="button" className="rounded-[var(--pnh-radius-pill)] px-4 py-2 border border-[var(--pnh-border)] bg-[var(--pnh-surface-elevated)] text-[var(--pnh-text)] font-semibold text-xs cursor-pointer disabled:opacity-50" disabled={querying} onClick={()=>verifyKyc(false)}>{querying?'در حال بررسی…':'بررسی نتیجه از جیبیت'}</button>}
- {notice&&<p role="status" className="text-xs font-semibold text-[var(--pnh-primary-text)] m-0">{notice}</p>}</>}</section>}
             <div className="no-print mt-5 space-y-3">
               {submitted && (
                 <div role="status" className="rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-success-bg)] border border-[var(--pnh-success-border)] text-[var(--pnh-success)] p-4 text-xs sm:text-sm font-semibold space-y-2">
