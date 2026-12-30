@@ -1,4 +1,3 @@
-import { assetDelivery } from './assetDelivery';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -6,13 +5,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    experimental: {
-      renderBuiltUrl(filename, { hostType }) {
-        return hostType === 'html' ? '/' + filename : { relative: true };
-      },
-    },
     plugins: [
-      assetDelivery('panahpsych-contract', ['contract.panahpsych.ir']),
       react(), tailwindcss(),
     ],
     build: {
