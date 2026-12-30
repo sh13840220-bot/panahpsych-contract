@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: 'AbarLow';
-  src: url('/fonts/AbarLow-Regular.woff2') format('woff2');
+  src: url('/fonts/AbarLow-Regular.woff2?v=2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -12,7 +12,7 @@
 
 @font-face {
   font-family: 'AbarLow';
-  src: url('/fonts/AbarLow-Bold.woff2') format('woff2');
+  src: url('/fonts/AbarLow-Bold.woff2?v=2') format('woff2');
   font-weight: 600 900;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: 'AbarMid';
-  src: url('/fonts/AbarMid-Regular.woff2') format('woff2');
+  src: url('/fonts/AbarMid-Regular.woff2?v=2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -28,7 +28,7 @@
 
 @font-face {
   font-family: 'AbarMid';
-  src: url('/fonts/AbarMid-Bold.woff2') format('woff2');
+  src: url('/fonts/AbarMid-Bold.woff2?v=2') format('woff2');
   font-weight: 600 900;
   font-style: normal;
   font-display: swap;
