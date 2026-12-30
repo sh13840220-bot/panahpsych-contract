@@ -1,5 +1,6 @@
 import {readDraft,saveDraft,saveFiles,loadFiles,clearDraft} from './draft'
 import {prepareSignatureImage,optimizeRestoredSignature} from './image'
+import {SupportTicketWidget} from './components/SupportTicketWidget'
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -101,9 +102,9 @@ export default function App(){
  if(!ticket){show('برای مشاهده و امضای قرارداد از لینک اختصاصی دعوت‌نامه استفاده کنید.');return}
  rpc('partner_terms_v2',{ticket}).then(set).catch(()=>show('بررسی دعوت‌نامه ممکن نشد. اتصال اینترنت و اعتبار لینک را بررسی کنید.'))
  },[ticket,fix])
- if(fix)return <Correction ticket={fix}/>
- if(!terms)return <main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main>
- return <Contract terms={terms}/>
+ if(fix)return <><Correction ticket={fix}/><SupportTicketWidget/></>
+ if(!terms)return <><main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main><SupportTicketWidget/></>
+ return <><Contract terms={terms}/><SupportTicketWidget/></>
 }
 function Contract({terms}:{terms:Terms}) {
  const abroad=terms.role==='abroad'
