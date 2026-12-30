@@ -5,7 +5,6 @@ import {readDraft,saveDraft,saveFiles,loadFiles,clearDraft} from './draft'
  */
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { 
   Printer, 
   Info, 
@@ -83,7 +82,7 @@ function Correction({ticket}:{ticket:string}){
  }catch{show(form.fields.includes('ایمیل')?'نشانی باید معتبر و با ایمیل قبلی متفاوت باشد. اعتبار لینک را نیز بررسی کنید.':'ثبت انجام نشد. اعتبار لینک و نوع فایل‌ها را بررسی کنید.')}finally{lock(false)}
  }
  return <main dir="rtl" style={{maxWidth:580,margin:'4vh auto',padding:24,lineHeight:2,background:'#F8F5EF',color:'#20301E',borderRadius:18}}>
- <img src="/panah_logo_light.webp" width="48" alt="پناه"/><h1 className="font-bold text-xl my-4">اصلاح درخواست همکاری</h1>
+ <img crossOrigin="anonymous" src={(document.documentElement.dataset.assets || '') + '/assets/images/panah_logo_light.webp'} width="48" alt="پناه"/><h1 className="font-bold text-xl my-4">اصلاح درخواست همکاری</h1>
  {form&&<form onSubmit={save}><p className="whitespace-pre-wrap">{form.note}</p>
  <p className="my-4 text-sm">فقط اطلاعات زیر را دوباره وارد کنید. بقیه اطلاعات شما حفظ می‌شود. این لینک تنها یک‌بار قابل استفاده است.</p>
  {form.fields.map(k=><label key={k} className="block my-4 font-bold">{k}
@@ -107,6 +106,17 @@ export default function App(){
 }
 function Contract({terms}:{terms:Terms}) {
  const abroad=terms.role==='abroad'
+  React.useEffect(() => {
+    // The optional PDF exporter must never block invitation validation or the form.
+    if (!document.getElementById('contract-pdf-library')) {
+      const library = document.createElement('script')
+      library.id = 'contract-pdf-library'
+      library.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
+      library.async = true
+      library.referrerPolicy = 'no-referrer'
+      document.head.appendChild(library)
+    }
+  }, [])
  const prefill=terms.prefill||null
  const serverDraft=terms.draft||null
  const ticket=new URLSearchParams(location.search).get('invite')||''
@@ -353,7 +363,7 @@ function Contract({terms}:{terms:Terms}) {
       <div className="no-print max-w-[900px] mx-auto mb-4 sm:mb-6">
         <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
           <div className="flex items-center gap-3">
-            <img src="/panah_logo_light.webp" alt="پناه" style={{ width: '37.25px', height: '57.8px' }} />
+            <img crossOrigin="anonymous" src={(document.documentElement.dataset.assets || '') + '/assets/images/panah_logo_light.webp'} alt="پناه" style={{ width: '37.25px', height: '57.8px' }} />
             <div>
               <p className="text-xs text-[var(--pnh-text-muted)] m-0">سامانه قراردادهای پلتفرم پناه - ویرایش تعاملی و نسخه PDF</p>
             </div>
@@ -383,16 +393,7 @@ function Contract({terms}:{terms:Terms}) {
         </div>
 
         {/* پنل تکمیل مشخصات */}
-        <AnimatePresence>
-          {(
-            <motion.div 
-              hidden={!showAssistant}
-              initial={{ opacity: 0, height: 0, marginTop: 0 }}
-              animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
-              exit={{ opacity: 0, height: 0, marginTop: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
+        <div hidden={!showAssistant} className="contract-expand mt-3 overflow-hidden">
               <form id="contractForm" onSubmit={(e) => e.preventDefault()} className="bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
               <div className="no-print text-sm mb-3" role="status">{draftMessage||'پیش‌نویس تا ۷ روز ذخیره می‌شود.'} {!submitted&&<button type="button" className="underline cursor-pointer" onClick={async()=>{if(confirm('پیش‌نویس قرارداد پاک شود؟')){finished.current=true;await flushServerDraft({gender:'خانم/آقای',fatherName:'',address:'',systemId:hasLock&&prefill?.systemId&&terms.role!=='md'?prefill.systemId:'',licenseId:hasLock&&prefill?.licenseId&&terms.role!=='md'?prefill.licenseId:'',acceptedDiscipline:false},true);clearDraft(draftKey);location.reload()}}}>پاک کردن پیش‌نویس</button>}</div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--pnh-border)]">
@@ -608,9 +609,7 @@ function Contract({terms}:{terms:Terms}) {
                 </div>
 
               </form>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        </div>
 
         {/* کادر راهنمای چاپ کامل PDF */}
         <div className="mt-4 bg-[var(--pnh-surface-elevated)] rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)] overflow-hidden">
@@ -625,14 +624,8 @@ function Contract({terms}:{terms:Terms}) {
             {showGuide ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
           
-          <AnimatePresence>
-            {showGuide && (
-              <motion.div 
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.2 }}
-              >
+          {showGuide && (
+              <div className="contract-expand">
                 <div className="px-5 pb-5 pt-1 text-xs text-[var(--pnh-text-muted)] border-t border-[var(--pnh-border)] space-y-2.5 leading-relaxed bg-[var(--pnh-surface)]">
                   <p className="m-0">
                     برای اینکه PDF خروجی شما کاملاً شبیه به نسخه طراحی شده باشد و پس‌زمینه‌ها، رنگ‌ها و حاشیه‌ها بدون به‌هم‌ریختگی پرینت شوند، پس از کلیک روی دکمه <strong>«چاپ و خروجی PDF»</strong>، تنظیمات زیر را در پنجره پرینت مرورگر خود بررسی کنید:
@@ -648,9 +641,8 @@ function Contract({terms}:{terms:Terms}) {
                     <span>کدهای پرینت اختصاصی (Print CSS) ما به‌طور خودکار حاشیه‌ها را تراز کرده و مانع چسبیدن کلمات به لبه کاغذ می‌شوند.</span>
                   </div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
+          )}
         </div>
       </div>
 
@@ -1056,15 +1048,11 @@ function Contract({terms}:{terms:Terms}) {
                     className="max-h-40 object-contain rounded-lg"
                   />
                   {/* نشانگر انیمیشنی تایید آپلود */}
-                  <motion.div 
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                    className="no-print absolute -top-3 -right-3 bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border border-[var(--pnh-success-border)] rounded-full p-1.5 shadow-[var(--pnh-shadow-sm)] flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold pointer-events-none"
+                  <div className="contract-check no-print absolute -top-3 -right-3 bg-[var(--pnh-success-bg)] text-[var(--pnh-success)] border border-[var(--pnh-success-border)] rounded-full p-1.5 shadow-[var(--pnh-shadow-sm)] flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold pointer-events-none"
                   >
                     <Check className="w-3.5 h-3.5 stroke-[3]" />
                     <span className="text-[11px]">تصویر انتخاب شد</span>
-                  </motion.div>
+                  </div>
 
                   {/* دکمه حذف تصویر */}
                   <button
@@ -1073,7 +1061,7 @@ function Contract({terms}:{terms:Terms}) {
                       e.stopPropagation();
                       setSignatureImage(null);
                     }}
-                    className="no-print absolute -top-3 -left-3 bg-[var(--pnh-error)] text-[var(--pnh-on-error)] rounded-full p-1.5 shadow-[var(--pnh-shadow-sm)] transition-all hover:scale-110 cursor-pointer flex items-center justify-center"
+                    className="contract-check no-print absolute -top-3 -left-3 bg-[var(--pnh-error)] text-[var(--pnh-on-error)] rounded-full p-1.5 shadow-[var(--pnh-shadow-sm)] transition-all hover:scale-110 cursor-pointer flex items-center justify-center"
                     title="حذف تصویر"
                   >
                     <X className="w-3.5 h-3.5" />

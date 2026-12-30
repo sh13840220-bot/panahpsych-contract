@@ -6,10 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/webp" href="/assets/images/panah_logo_light.webp" />
     <title>قرارداد همکاری پلتفرم پناه</title>
-    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   </head>
   <body class="bg-[var(--bg-main)] min-h-screen">
-    <div id="root"></div>
+    <div id="root"><main role="status" style="text-align:center;padding:5rem 1rem;font-family:Tahoma,sans-serif">در حال بارگذاری قرارداد پناه…</main></div>
     <script type="module" src="/src/main.tsx"></script>
 
     <script>
@@ -41,6 +40,8 @@
                 authorization: 'Bearer ' + SUPABASE_KEY,
               },
               body: JSON.stringify(args || {}),
+              ...(['partner_terms_v2','partner_fix_v2'].includes(name) && AbortSignal.timeout
+                ? { signal: AbortSignal.timeout(15000) } : {}),
             });
             const text = await res.text();
             let payload = null;
