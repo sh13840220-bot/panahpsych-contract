@@ -6,10 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/webp" href="/assets/images/panah_logo_light.webp" />
     <title>قرارداد همکاری پلتفرم پناه</title>
-    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   </head>
   <body class="bg-[var(--bg-main)] min-h-screen">
-    <div id="root"></div>
+    <div id="root"><main role="status" style="text-align:center;padding:5rem 1rem;font-family:Tahoma,sans-serif">در حال بارگذاری قرارداد پناه…</main></div>
     <script type="module" src="/src/main.tsx"></script>
 
     <script>
@@ -41,6 +40,8 @@
                 authorization: 'Bearer ' + SUPABASE_KEY,
               },
               body: JSON.stringify(args || {}),
+              ...(['partner_terms_v2','partner_fix_v2'].includes(name) && AbortSignal.timeout
+                ? { signal: AbortSignal.timeout(15000) } : {}),
             });
             const text = await res.text();
             let payload = null;
@@ -58,28 +59,6 @@
         }
 
         window.panahContractRpc = callRpc;
-        window.panahContractKyc = async (body) => {
-          const res = await fetch(SUPABASE_URL + '/functions/v1/contract-kyc', {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              apikey: SUPABASE_KEY,
-              authorization: 'Bearer ' + SUPABASE_KEY,
-            },
-            body: JSON.stringify(body),
-          });
-          const data = await res.json().catch(() => ({}));
-          return { ok: res.ok, status: res.status, data };
-        };
-
-        // تابع تبدیل عکس امضا به فرمت قابل ذخیره (Base64)
-        const toBase64 = file => new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.readAsDataURL(file);
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = error => reject(error);
-        });
-
         // پاکسازی توابع رنگی CSS4 که html2canvas قدیمی پشتیبانی نمی‌کند
         function sanitizeColorFunctions(cssText) {
           if (!cssText) return cssText;
@@ -98,37 +77,12 @@
 
           // ۱. گرفتن عکس امضا مستقیم از فایل آپلود شده یا پیش‌نمایش
           const manual = document.getElementById('contract-term')?.dataset.manual === 'yes';
-          const biometric = document.getElementById('contract-term')?.dataset.biometric === 'yes';
-          let signatureBase64 = '';
-          if (manual) {
-            signatureBase64 = document.getElementById('contract-photo')?.src || '';
-            if (!/^data:image\/(jpeg|png);base64,/.test(signatureBase64)) {
-              alert('عکس خودتان با برگه امضا و تاریخ را انتخاب کنید.');
-              submitting = false;
-              return;
-            }
-          } else if (!biometric) {
-            const fileInput = document.querySelector('input[type="file"]');
-            if (fileInput && fileInput.files && fileInput.files[0]) {
-              signatureBase64 = await toBase64(fileInput.files[0]);
-            } else {
-              const previewImg = document.querySelector('img[src^="data:image"]') || document.querySelector('img[src^="blob:"]');
-              if (previewImg && previewImg.src.startsWith('data:image')) {
-                signatureBase64 = previewImg.src;
-              } else if (previewImg && previewImg.src.startsWith('blob:')) {
-                try {
-                  const res = await fetch(previewImg.src);
-                  const blob = await res.blob();
-                  signatureBase64 = await toBase64(blob);
-                } catch (e) {}
-              }
-            }
-
-            if (!signatureBase64) {
-              alert('لطفاً تصویر امضا یا اثر انگشت خود را آپلود کنید.');
-              submitting = false;
-              return;
-            }
+          const signatureBase64 = document.getElementById('contract-photo')?.src || '';
+          const accepted = document.getElementById('contract-accepted')?.checked === true;
+          if (!accepted || !/^data:image\/(jpeg|png);base64,/.test(signatureBase64)) {
+            alert('پذیرش آیین‌نامه و تصویر امضا برای ثبت قرارداد لازم است.');
+            submitting = false;
+            return;
           }
 
           btns.forEach(btn => {
@@ -207,8 +161,8 @@
               license_id: licenseId || '',
               sheba: sheba || '',
               address: address || '',
-              signature_data: biometric ? null : signatureBase64,
-              accepted: biometric || manual,
+              signature_data: signatureBase64,
+              accepted,
               pdf_data: pdfBase64
             };
 
@@ -221,13 +175,9 @@
 
             window.dispatchEvent(new Event('panah-signed'));
             alert(
-              manual
-                ? 'عکس و پذیرش قرارداد ثبت شد. منتظر بررسی دستی مدیریت باشید.'
-                : biometric
-                  ? 'پذیرش قرارداد ثبت شد. تأیید نهایی مدیریت باقی مانده است.'
-                  : pdfBase64
-                    ? 'اطلاعات، امضا و نسخه PDF با موفقیت ثبت شدند.'
-                    : 'اطلاعات و امضا ثبت شدند. نسخه PDF ذخیره نشد. برای دریافت نسخه، از چاپ و خروجی PDF استفاده کنید.'
+              pdfBase64
+                ? 'قرارداد امضاشده و نسخه PDF ثبت شدند و در انتظار تأیید مدیریت پناه هستند.'
+                : 'قرارداد و امضا در انتظار تأیید مدیریت پناه هستند. نسخه PDF ذخیره نشد. برای دریافت نسخه از چاپ استفاده کنید.'
             );
             btns.forEach(btn => {
               btn.disabled = true;
