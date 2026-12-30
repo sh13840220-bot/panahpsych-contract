@@ -82,7 +82,7 @@ function Correction({ticket}:{ticket:string}){
  }catch{show(form.fields.includes('ایمیل')?'نشانی باید معتبر و با ایمیل قبلی متفاوت باشد. اعتبار لینک را نیز بررسی کنید.':'ثبت انجام نشد. اعتبار لینک و نوع فایل‌ها را بررسی کنید.')}finally{lock(false)}
  }
  return <main dir="rtl" style={{maxWidth:580,margin:'4vh auto',padding:24,lineHeight:2,background:'#F8F5EF',color:'#20301E',borderRadius:18}}>
- <img crossOrigin="anonymous" src={(document.documentElement.dataset.assets || '') + '/assets/images/panah_logo_light.webp'} width="48" alt="پناه"/><h1 className="font-bold text-xl my-4">اصلاح درخواست همکاری</h1>
+ <img crossOrigin="anonymous" src="/assets/images/panah_logo_light.webp" width="48" alt="پناه"/><h1 className="font-bold text-xl my-4">اصلاح درخواست همکاری</h1>
  {form&&<form onSubmit={save}><p className="whitespace-pre-wrap">{form.note}</p>
  <p className="my-4 text-sm">فقط اطلاعات زیر را دوباره وارد کنید. بقیه اطلاعات شما حفظ می‌شود. این لینک تنها یک‌بار قابل استفاده است.</p>
  {form.fields.map(k=><label key={k} className="block my-4 font-bold">{k}
@@ -371,7 +371,7 @@ function Contract({terms}:{terms:Terms}) {
       <div className="no-print max-w-[900px] mx-auto mb-4 sm:mb-6">
         <header className="flex flex-col md:flex-row justify-between items-center gap-4 bg-[var(--pnh-surface-elevated)] p-4 sm:p-6 rounded-[var(--pnh-radius-xl)] shadow-[var(--pnh-shadow-sm)] border border-[var(--pnh-border)]">
           <div className="flex items-center gap-3">
-            <img crossOrigin="anonymous" src={(document.documentElement.dataset.assets || '') + '/assets/images/panah_logo_light.webp'} alt="پناه" style={{ width: '37.25px', height: '57.8px' }} />
+            <img crossOrigin="anonymous" src="/assets/images/panah_logo_light.webp" alt="پناه" style={{ width: '37.25px', height: '57.8px' }} />
             <div>
               <p className="text-xs text-[var(--pnh-text-muted)] m-0">سامانه قراردادهای پلتفرم پناه - ویرایش تعاملی و نسخه PDF</p>
             </div>
