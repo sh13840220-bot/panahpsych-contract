@@ -1,4 +1,5 @@
 import {readDraft,saveDraft,saveFiles,loadFiles,clearDraft} from './draft'
+import {prepareSignatureImage,optimizeRestoredSignature} from './image'
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -122,6 +123,9 @@ function Contract({terms}:{terms:Terms}) {
  const ticket=new URLSearchParams(location.search).get('invite')||''
  const [submitted,setSubmitted]=useState(false)
  const [submitting,setSubmitting]=useState(false)
+ const [submitProgress,setSubmitProgress]=useState('')
+ const [submitError,setSubmitError]=useState('')
+ const [processingImage,setProcessingImage]=useState(false)
  const hasLock=Boolean(prefill && !abroad)
  const lockIdentity=Boolean(prefill)
  const cleanNationalId=(v?:string)=>sanitizeNumberInput(toEnglishDigits(String(v||''))).slice(0,10)
@@ -177,10 +181,25 @@ function Contract({terms}:{terms:Terms}) {
   const finished=React.useRef(false)
   React.useEffect(()=>{
     let active=true
-    const onSubmitting=()=>{setSubmitting(true)}
-    const onSubmitError=()=>{setSubmitting(false)}
-    const finish=()=>{finished.current=true;setSubmitting(false);setSubmitted(true);clearDraft(draftKey);message('قرارداد با موفقیت ثبت شد و پیش‌نویس پاک شد.')}
+    const onSubmitting=(e:Event)=>{
+      const detail=(e as CustomEvent<{message?:string}>).detail
+      setSubmitting(true)
+      setSubmitError('')
+      setSubmitProgress(detail?.message||'در حال آماده‌سازی و ثبت قرارداد…')
+    }
+    const onSubmitProgress=(e:Event)=>{
+      const detail=(e as CustomEvent<{message?:string}>).detail
+      if(detail?.message)setSubmitProgress(detail.message)
+    }
+    const onSubmitError=(e:Event)=>{
+      const detail=(e as CustomEvent<{message?:string}>).detail
+      setSubmitting(false)
+      setSubmitProgress('')
+      setSubmitError(detail?.message||'ثبت قرارداد انجام نشد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.')
+    }
+    const finish=()=>{finished.current=true;setSubmitting(false);setSubmitProgress('');setSubmitError('');setSubmitted(true);clearDraft(draftKey);message('قرارداد با موفقیت ثبت شد و پیش‌نویس پاک شد.')}
     window.addEventListener('panah-submitting',onSubmitting)
+    window.addEventListener('panah-submit-progress',onSubmitProgress)
     window.addEventListener('panah-submit-error',onSubmitError)
     window.addEventListener('panah-signed',finish)
     async function restore(){
@@ -206,14 +225,15 @@ function Contract({terms}:{terms:Terms}) {
           try{
             const files=await loadFiles(draftKey)
             const photo=await files.photo.text()
-            if(active)setSignatureImage(photo)
+            const optimized=await optimizeRestoredSignature(photo,{abroad})
+            if(active)setSignatureImage(optimized)
           }catch{if(active)message('اطلاعات بازیابی شد. عکس را دوباره انتخاب کنید.')}
         }
       }
       if(active)ready(true)
     }
     void restore()
-    return ()=>{active=false;window.removeEventListener('panah-submitting',onSubmitting);window.removeEventListener('panah-submit-error',onSubmitError);window.removeEventListener('panah-signed',finish)}
+    return ()=>{active=false;window.removeEventListener('panah-submitting',onSubmitting);window.removeEventListener('panah-submit-progress',onSubmitProgress);window.removeEventListener('panah-submit-error',onSubmitError);window.removeEventListener('panah-signed',finish)}
   },[draftKey])
   const warn=()=>message('ذخیره موقت کامل نشد. صفحه را باز نگه دارید.')
   React.useLayoutEffect(()=>{
@@ -232,21 +252,28 @@ function Contract({terms}:{terms:Terms}) {
     return ()=>{active=false}
   },[restored,draftKey,signatureImage])
   if(!restored)return <p dir="rtl">در حال بازیابی اطلاعات…</p>
-  // منطق آپلود عکس امضا
+  // منطق آپلود و بهینه‌سازی خودکار عکس امضا
+  const processSignatureFile = async (file: File) => {
+    setSubmitError('');
+    setProcessingImage(true);
+    try {
+      const prepared = await prepareSignatureImage(file, { abroad });
+      setSignatureImage(prepared);
+    } catch (err) {
+      setSignatureImage(null);
+      const msg = err instanceof Error ? err.message : 'عکس JPG یا PNG معتبر انتخاب کنید.';
+      setSubmitError(msg);
+      window.alert(msg);
+    } finally {
+      setProcessingImage(false);
+    }
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (file) {
-      if((!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
-        setSignatureImage(null)
-        window.alert('عکس JPG یا PNG حداکثر ۵ مگابایت انتخاب کنید.')
-        return
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setSignatureImage(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+      void processSignatureFile(file);
     }
   };
 
@@ -264,16 +291,7 @@ function Contract({terms}:{terms:Terms}) {
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      if((!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
-        setSignatureImage(null)
-        window.alert('عکس JPG یا PNG حداکثر ۵ مگابایت انتخاب کنید.')
-        return
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setSignatureImage(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+      void processSignatureFile(file);
     }
   };
 
@@ -329,7 +347,7 @@ function Contract({terms}:{terms:Terms}) {
   if (signatureImage === null) missingItems.push(abroad ? 'عکس با برگه امضا و تاریخ' : 'تصویر امضا');
   if (!acceptedDiscipline) missingItems.push('تیک پذیرش آیین‌نامه انضباطی');
 
-  const isFormValid = !submitted && !submitting && missingItems.length === 0 && formData.signDate.trim() !== '';
+  const isFormValid = !submitted && !submitting && !processingImage && missingItems.length === 0 && formData.signDate.trim() !== '';
 
   // تابع پرینت بومی مرورگر
   const handlePrint = () => {
@@ -1034,7 +1052,7 @@ function Contract({terms}:{terms:Terms}) {
         {/* بخش کادرهای امضای درمانگر */}
         <div className="page-break-inside-avoid signatures mt-12 pt-8 border-t-2 border-[var(--pnh-border)] relative z-10">
           <div className="max-w-md mx-auto text-center">
-            {abroad&&<p className="p-4 rounded-xl border leading-8">روی برگه سفید امضا کنید و تاریخ قرارداد، <bdi>{toPersianDigits(terms.start)}</bdi>، را کنار آن بنویسید. برگه را کنار صورتتان بگیرید و از خودتان عکس بگیرید. چهره، امضا و تاریخ باید در یک عکس واضح باشند. عکس را مدیریت پناه به‌صورت دستی بررسی می‌کند. فرمت JPG یا PNG تا ۵ مگابایت.</p>}
+            {abroad&&<p className="p-4 rounded-xl border leading-8">روی برگه سفید امضا کنید و تاریخ قرارداد، <bdi>{toPersianDigits(terms.start)}</bdi>، را کنار آن بنویسید. برگه را کنار صورتتان بگیرید و از خودتان عکس بگیرید. چهره، امضا و تاریخ باید در یک عکس واضح باشند. عکس را مدیریت پناه به‌صورت دستی بررسی می‌کند (فرمت JPG یا PNG؛ حجم عکس به‌صورت خودکار بهینه می‌شود).</p>}
             <p className="no-print text-sm mb-3">پس از ثبت، اطلاعات و امضای شما برای تأیید نهایی مدیریت پناه ارسال می‌شود.</p>
             <div
               onDragOver={handleDragOver}
@@ -1081,17 +1099,17 @@ function Contract({terms}:{terms:Terms}) {
                     id="signature_file"
                     type="file" 
                     required
-                    accept="image/jpeg,image/png"
+                    accept="image/jpeg,image/png,image/webp,image/*"
                     onChange={handleFileChange} 
                     className="hidden" 
                   />
                   <div className="no-print flex flex-col items-center">
                     <Upload className="w-8 h-8 text-[var(--pnh-text-subtle)] mb-3 transition-colors group-hover:text-[var(--pnh-primary-strong)]" />
                     <span className="text-sm font-bold text-[var(--pnh-text)] text-center leading-relaxed">
-                      {abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضای درمانگر به همراه تاریخ'}
+                      {processingImage ? 'در حال بهینه‌سازی تصویر…' : abroad?'انتخاب عکس خودتان با برگه امضا و تاریخ':'محل ارسال امضای درمانگر به همراه تاریخ'}
                     </span>
                     <span className="text-xs text-[var(--pnh-text-muted)] mt-2 font-medium">
-                      عکس JPG یا PNG تا ۵ مگابایت را انتخاب کنید یا اینجا بکشید
+                      عکس JPG یا PNG را انتخاب کنید یا اینجا بکشید (حجم تصویر به‌صورت خودکار بهینه می‌شود)
                     </span>
                   </div>
                   {/* در حالت پرینت، اگر تصویری آپلود نشده بود، این متن رسمی چاپ شود */}
@@ -1105,6 +1123,11 @@ function Contract({terms}:{terms:Terms}) {
             </div>
 
             <div className="no-print mt-5 space-y-3">
+              {submitError && !submitted && (
+                <div role="alert" className="rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-error-bg)] border border-[var(--pnh-error-border)] text-[var(--pnh-error)] p-3.5 text-xs sm:text-sm font-semibold text-right leading-relaxed">
+                  {submitError}
+                </div>
+              )}
               {submitted && (
                 <div role="status" className="rounded-[var(--pnh-radius-lg)] bg-[var(--pnh-success-bg)] border border-[var(--pnh-success-border)] text-[var(--pnh-success)] p-4 text-xs sm:text-sm font-semibold space-y-2">
                   <p className="m-0">قرارداد شما با موفقیت ثبت شد و برای تأیید نهایی به مدیریت پناه ارسال گردید.</p>
@@ -1132,7 +1155,7 @@ function Contract({terms}:{terms:Terms}) {
               >
                 <div className="flex items-center gap-2.5">
                   <FileCheck className={`w-5 h-5 transition-transform ${isFormValid ? 'group-hover:scale-110' : ''}`} />
-                  <span className="tracking-wide">{submitted ? 'قرارداد ثبت شد ✓' : submitting ? 'در حال ثبت...' : 'ثبت قرارداد'}</span>
+                  <span className="tracking-wide">{submitted ? 'قرارداد ثبت شد ✓' : processingImage ? 'در حال بهینه‌سازی تصویر…' : submitting ? (submitProgress || 'در حال ثبت…') : 'ثبت قرارداد'}</span>
                 </div>
                 {!submitted && missingItems.length > 0 && (
                   <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)] leading-5">

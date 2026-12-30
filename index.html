@@ -30,7 +30,13 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjYWN5Z2dtZXhiY2J1Z2d6d2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDIxOTcsImV4cCI6MjEwMTY3ODE5N30.OKsIKwfIN7c9KhAfnUKhrntONeOWFNRANJ65HZnSNBc';
 
         // فراخوانی مستقیم RPC بدون وابستگی به CDN خارجی
-        async function callRpc(name, args) {
+        async function callRpc(name, args, opts) {
+          const timeoutMs = (opts && opts.timeoutMs) || (['partner_terms_v2','partner_fix_v2'].includes(name) ? 15000 : 0);
+          const controller = typeof AbortController === 'function' ? new AbortController() : null;
+          let timedOut = false;
+          const timer = controller && timeoutMs > 0
+            ? window.setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs)
+            : null;
           try {
             const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + encodeURIComponent(name), {
               method: 'POST',
@@ -40,21 +46,31 @@
                 authorization: 'Bearer ' + SUPABASE_KEY,
               },
               body: JSON.stringify(args || {}),
-              ...(['partner_terms_v2','partner_fix_v2'].includes(name) && AbortSignal.timeout
-                ? { signal: AbortSignal.timeout(15000) } : {}),
+              ...(controller ? { signal: controller.signal } : {}),
             });
             const text = await res.text();
             let payload = null;
             try { payload = text ? JSON.parse(text) : null; } catch (e) {}
             if (!res.ok) {
-              return {
-                data: null,
-                error: new Error((payload && (payload.message || payload.details || payload.hint)) || ('خطای سرور (' + res.status + ')')),
-              };
+              const httpErr = new Error((payload && (payload.message || payload.details || payload.hint)) || ('خطای سرور (' + res.status + ')'));
+              httpErr.isHttp = true;
+              httpErr.status = res.status;
+              return { data: null, error: httpErr };
             }
             return { data: payload, error: null };
           } catch (err) {
-            return { data: null, error: err instanceof Error ? err : new Error('ارتباط با سرور برقرار نشد.') };
+            const isTimeout = timedOut || (err && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+            const netErr = new Error(
+              isTimeout
+                ? 'زمان ارسال درخواست به سرور به پایان رسید.'
+                : 'ارتباط با سرور برقرار نشد.'
+            );
+            netErr.isNetwork = true;
+            netErr.isTimeout = Boolean(isTimeout);
+            netErr.cause = err;
+            return { data: null, error: netErr };
+          } finally {
+            if (timer !== null) window.clearTimeout(timer);
           }
         }
 
@@ -68,6 +84,11 @@
             .replace(/lab\([^)]*\)/gi, '#222222');
         }
 
+        const SIG_RE = /^data:image\/(jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]+={0,2}$/;
+        const sleep = (ms) => new Promise((r) => window.setTimeout(r, ms));
+        const emitProgress = (message) => window.dispatchEvent(new CustomEvent('panah-submit-progress', { detail: { message } }));
+        const emitSubmitError = (message) => window.dispatchEvent(new CustomEvent('panah-submit-error', { detail: { message } }));
+
         let submitting = false;
         async function submitToSupabase() {
           if (submitting) return;
@@ -77,13 +98,15 @@
           const manual = document.getElementById('contract-term')?.dataset.manual === 'yes';
           const signatureBase64 = document.getElementById('contract-photo')?.src || '';
           const accepted = document.getElementById('contract-accepted')?.checked === true;
-          if (!accepted || !/^data:image\/(jpeg|png);base64,/.test(signatureBase64) || signatureBase64.length > 6990540) {
-            alert('پذیرش آیین‌نامه و تصویر امضا (JPG یا PNG تا ۵ مگابایت) برای ثبت قرارداد لازم است.');
+          if (!accepted || !SIG_RE.test(signatureBase64) || signatureBase64.length < 100 || signatureBase64.length > 6990540) {
+            const msg = 'پذیرش آیین‌نامه و تصویر امضای معتبر (JPG یا PNG تا ۵ مگابایت) برای ثبت قرارداد لازم است.';
+            emitSubmitError(msg);
+            alert(msg);
             submitting = false;
             return;
           }
 
-          window.dispatchEvent(new Event('panah-submitting'));
+          window.dispatchEvent(new CustomEvent('panah-submitting', { detail: { message: 'در حال آماده‌سازی قرارداد…' } }));
 
           try {
             // ۲. استخراج دقیق تمام مقادیر ورودی بر اساس شناسه
@@ -102,20 +125,23 @@
             const sheba = getVal('#sheba') || getVal('input[name="sheba"]');
             const address = getVal('#address') || getVal('textarea');
 
-            // ۳. ساخت فایل PDF بایگانی با پشتیبانی کامل از Tailwind v4
+            // ۳. ساخت فایل PDF بایگانی (اختیاری و با سقف حجم و زمان تا مانع ثبت قرارداد نشود)
             let pdfBase64 = '';
             if (window.html2pdf) {
               try {
                 const element = document.querySelector('main.print-container');
-                await document.fonts.ready;
+                await Promise.race([document.fonts.ready, sleep(2000)]);
                 const opt = {
                   margin: 10,
                   filename: 'Contract.pdf',
-                  image: { type: 'jpeg', quality: 0.8 },
+                  image: { type: 'jpeg', quality: 0.72 },
                   html2canvas: {
-                    scale: 1.25,
+                    scale: 1.1,
                     windowWidth: 960,
                     useCORS: true,
+                    logging: false,
+                    imageTimeout: 4000,
+                    ignoreElements: (el) => Boolean(el && el.classList && el.classList.contains('no-print')),
                     onclone(doc) {
                       doc.querySelectorAll('style').forEach(st => {
                         if (st.textContent && /(?:color-mix|oklch|oklab)\(/i.test(st.textContent)) {
@@ -133,7 +159,15 @@
                     }
                   }
                 };
-                pdfBase64 = await window.html2pdf().set(opt).from(element).output('datauristring');
+                const generated = await Promise.race([
+                  window.html2pdf().set(opt).from(element).output('datauristring'),
+                  sleep(8000).then(() => ''),
+                ]);
+                if (typeof generated === 'string' && generated.length <= 900000) {
+                  pdfBase64 = generated;
+                } else if (generated) {
+                  console.warn('contract_pdf_skipped_size', generated.length);
+                }
               } catch (pdfErr) {
                 console.warn('contract_pdf_generation_skipped', pdfErr);
               }
@@ -141,7 +175,8 @@
 
             // ۴. ساخت شیء داده نهایی
             const term = document.getElementById('contract-term');
-            const formData = {
+            const invitation = new URLSearchParams(location.search).get('invite');
+            const baseFormData = {
               version: term?.dataset.version,
               starts: term?.dataset.starts,
               gender: getVal('#gender'),
@@ -159,29 +194,65 @@
               pdf_data: pdfBase64
             };
 
-            // ۵. ارسال به Supabase
-            const { error } = await callRpc('submit_invited_contract', {
-              invitation: new URLSearchParams(location.search).get('invite'),
-              payload: formData,
-            });
-            if (error) throw error;
+            // ۵. ارسال به Supabase با تلاش مجدد و ارسال سبک بدون PDF در صورت قطعی شبکه
+            emitProgress('در حال ارسال قرارداد به سرور…');
+            let usedPdf = Boolean(pdfBase64);
+            let lastError = null;
+            const attempts = [
+              { includePdf: Boolean(pdfBase64), delayMs: 0 },
+              { includePdf: false, delayMs: 800, progress: pdfBase64 ? 'اتصال ناپایدار بود؛ در حال ارسال سبک‌تر قرارداد…' : 'اتصال ناپایدار بود؛ در حال تلاش مجدد برای ثبت قرارداد…' },
+              { includePdf: false, delayMs: 1500, progress: 'در حال تلاش مجدد برای ثبت قرارداد…' },
+            ];
+
+            for (let i = 0; i < attempts.length; i++) {
+              const step = attempts[i];
+              if (step.delayMs) await sleep(step.delayMs);
+              if (step.progress) emitProgress(step.progress);
+              usedPdf = step.includePdf;
+              const payload = step.includePdf ? baseFormData : { ...baseFormData, pdf_data: '' };
+              const { error } = await callRpc('submit_invited_contract', { invitation, payload }, { timeoutMs: 35000 });
+              if (!error) {
+                lastError = null;
+                break;
+              }
+              lastError = error;
+              // خطای پاسخ سرور (مثل نقص مشخصات یا انقضای دعوت‌نامه) را دوباره تکرار نکن
+              if (error.isHttp) break;
+            }
+
+            if (lastError) {
+              console.error('contract_submit_failed', {
+                isNetwork: Boolean(lastError.isNetwork),
+                isTimeout: Boolean(lastError.isTimeout),
+                status: lastError.status || null,
+                sigLen: signatureBase64.length,
+                pdfLen: pdfBase64.length,
+              });
+              throw lastError;
+            }
 
             window.dispatchEvent(new Event('panah-signed'));
             alert(
-              pdfBase64
+              usedPdf
                 ? 'قرارداد امضاشده و نسخه PDF ثبت شدند و در انتظار تأیید مدیریت پناه هستند.'
-                : 'قرارداد و امضا در انتظار تأیید مدیریت پناه هستند. نسخه PDF ذخیره نشد. برای دریافت نسخه از چاپ استفاده کنید.'
+                : 'قرارداد و امضا با موفقیت ثبت شدند و در انتظار تأیید مدیریت پناه هستند. برای دریافت نسخه شخصی از دکمه چاپ استفاده کنید.'
             );
 
           } catch (err) {
             submitting = false;
-            window.dispatchEvent(new Event('panah-submit-error'));
-            alert('خطا در ثبت: ' + err.message);
+            const friendlyMsg = err && err.isNetwork
+              ? (err.isTimeout
+                  ? 'زمان ارسال قرارداد به سرور به پایان رسید. لطفاً اتصال اینترنت (یا وضعیت VPN) را بررسی کرده و دوباره روی «ثبت قرارداد» بزنید.'
+                  : 'ارتباط با سرور هنگام ارسال قرارداد قطع شد. لطفاً اتصال اینترنت (یا وضعیت VPN) را بررسی کرده و دوباره روی «ثبت قرارداد» بزنید.')
+              : ((err && err.message) || 'خطای غیرمنتظره هنگام ثبت قرارداد.');
+            emitSubmitError(friendlyMsg);
+            alert('خطا در ثبت: ' + friendlyMsg);
           }
           } catch (error) {
             submitting = false;
-            window.dispatchEvent(new Event('panah-submit-error'));
-            alert('خواندن فایل امضا ممکن نشد: ' + error.message);
+            const msg = 'خواندن فایل امضا ممکن نشد: ' + ((error && error.message) || 'خطای نامشخص');
+            emitSubmitError(msg);
+            alert(msg);
           }
         }
 
