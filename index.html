@@ -73,24 +73,17 @@
           if (submitting) return;
           submitting = true;
           try {
-          const btns = document.querySelectorAll('#submitBtn, #mainSubmitBtn, button[type="submit"]');
-
-          // ۱. گرفتن عکس امضا مستقیم از فایل آپلود شده یا پیش‌نمایش
+          // ۱. گرفتن عکس امضا مستقیم از پیش‌نمایش
           const manual = document.getElementById('contract-term')?.dataset.manual === 'yes';
           const signatureBase64 = document.getElementById('contract-photo')?.src || '';
           const accepted = document.getElementById('contract-accepted')?.checked === true;
-          if (!accepted || !/^data:image\/(jpeg|png);base64,/.test(signatureBase64)) {
-            alert('پذیرش آیین‌نامه و تصویر امضا برای ثبت قرارداد لازم است.');
+          if (!accepted || !/^data:image\/(jpeg|png);base64,/.test(signatureBase64) || signatureBase64.length > 6990540) {
+            alert('پذیرش آیین‌نامه و تصویر امضا (JPG یا PNG تا ۵ مگابایت) برای ثبت قرارداد لازم است.');
             submitting = false;
             return;
           }
 
-          btns.forEach(btn => {
-            btn.disabled = true;
-            const textSpan = btn.querySelector('span');
-            if (textSpan) textSpan.innerText = 'در حال ثبت...';
-            else btn.innerText = 'در حال ثبت...';
-          });
+          window.dispatchEvent(new Event('panah-submitting'));
 
           try {
             // ۲. استخراج دقیق تمام مقادیر ورودی بر اساس شناسه
@@ -179,25 +172,15 @@
                 ? 'قرارداد امضاشده و نسخه PDF ثبت شدند و در انتظار تأیید مدیریت پناه هستند.'
                 : 'قرارداد و امضا در انتظار تأیید مدیریت پناه هستند. نسخه PDF ذخیره نشد. برای دریافت نسخه از چاپ استفاده کنید.'
             );
-            btns.forEach(btn => {
-              btn.disabled = true;
-              const textSpan = btn.querySelector('span');
-              if (textSpan) textSpan.innerText = 'قرارداد ثبت شد ✓';
-              else btn.innerText = 'قرارداد ثبت شد ✓';
-            });
 
           } catch (err) {
             submitting = false;
+            window.dispatchEvent(new Event('panah-submit-error'));
             alert('خطا در ثبت: ' + err.message);
-            btns.forEach(btn => {
-              btn.disabled = false;
-              const textSpan = btn.querySelector('span');
-              if (textSpan) textSpan.innerText = 'ثبت قرارداد';
-              else btn.innerText = 'ارسال قرارداد';
-            });
           }
           } catch (error) {
             submitting = false;
+            window.dispatchEvent(new Event('panah-submit-error'));
             alert('خواندن فایل امضا ممکن نشد: ' + error.message);
           }
         }

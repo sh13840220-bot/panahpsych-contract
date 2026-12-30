@@ -121,8 +121,11 @@ function Contract({terms}:{terms:Terms}) {
  const serverDraft=terms.draft||null
  const ticket=new URLSearchParams(location.search).get('invite')||''
  const [submitted,setSubmitted]=useState(false)
+ const [submitting,setSubmitting]=useState(false)
  const hasLock=Boolean(prefill && !abroad)
  const lockIdentity=Boolean(prefill)
+ const cleanNationalId=(v?:string)=>sanitizeNumberInput(toEnglishDigits(String(v||''))).slice(0,10)
+ const cleanSheba=(v?:string)=>sanitizeNumberInput(toEnglishDigits(String(v||'')).toUpperCase().replace(/^IR/,'')).slice(0,24)
 
  async function flushServerDraft(nextFields?:Partial<DraftFields>,force=false){
   if(!ticket||(finished.current&&!force))return
@@ -144,15 +147,15 @@ function Contract({terms}:{terms:Terms}) {
   // مشخصات درمانگر
   const [formData, setFormData] = useState({
     gender: serverDraft?.gender || 'خانم/آقای',
-    name: prefill?.name || new URLSearchParams(location.search).get('name') || '',
+    name: (prefill?.name || new URLSearchParams(location.search).get('name') || '').trim(),
     fatherName: serverDraft?.fatherName || '',
-    nationalId: prefill?.nationalId || '',
-    systemId: prefill?.systemId || serverDraft?.systemId || '',
-    licenseId: prefill?.licenseId || serverDraft?.licenseId || '',
-    phone: prefill?.phone || '',
-    email: prefill?.email || new URLSearchParams(location.search).get('email') || '',
+    nationalId: cleanNationalId(prefill?.nationalId),
+    systemId: (prefill?.systemId || serverDraft?.systemId || '').trim(),
+    licenseId: (prefill?.licenseId || serverDraft?.licenseId || '').trim(),
+    phone: (prefill?.phone || '').trim(),
+    email: (prefill?.email || new URLSearchParams(location.search).get('email') || '').trim(),
     address: serverDraft?.address || '',
-    sheba: prefill?.sheba || '',
+    sheba: cleanSheba(prefill?.sheba),
     signDate: toPersianDigits(terms.start),
   });
 
@@ -174,7 +177,11 @@ function Contract({terms}:{terms:Terms}) {
   const finished=React.useRef(false)
   React.useEffect(()=>{
     let active=true
-    const finish=()=>{finished.current=true;setSubmitted(true);clearDraft(draftKey);message('قرارداد با موفقیت ثبت شد و پیش‌نویس پاک شد.')}
+    const onSubmitting=()=>{setSubmitting(true)}
+    const onSubmitError=()=>{setSubmitting(false)}
+    const finish=()=>{finished.current=true;setSubmitting(false);setSubmitted(true);clearDraft(draftKey);message('قرارداد با موفقیت ثبت شد و پیش‌نویس پاک شد.')}
+    window.addEventListener('panah-submitting',onSubmitting)
+    window.addEventListener('panah-submit-error',onSubmitError)
     window.addEventListener('panah-signed',finish)
     async function restore(){
       const d=readDraft(draftKey)
@@ -187,10 +194,10 @@ function Contract({terms}:{terms:Terms}) {
           systemId: (hasLock && prefill?.systemId && terms.role !== 'md') ? prev.systemId : (d.fields?.systemId || prev.systemId),
           licenseId: (hasLock && prefill?.licenseId && terms.role !== 'md') ? prev.licenseId : (d.fields?.licenseId || prev.licenseId),
           name: (lockIdentity && prefill?.name) ? prev.name : (d.fields?.name || prev.name),
-          nationalId: (hasLock && prefill?.nationalId) ? prev.nationalId : (d.fields?.nationalId || prev.nationalId),
+          nationalId: (hasLock && prefill?.nationalId) ? prev.nationalId : cleanNationalId(d.fields?.nationalId || prev.nationalId),
           phone: (lockIdentity && prefill?.phone) ? prev.phone : (d.fields?.phone || prev.phone),
           email: (lockIdentity && prefill?.email) ? prev.email : (d.fields?.email || prev.email),
-          sheba: (hasLock && prefill?.sheba) ? prev.sheba : (d.fields?.sheba || prev.sheba),
+          sheba: (hasLock && prefill?.sheba) ? prev.sheba : cleanSheba(d.fields?.sheba || prev.sheba),
           signDate: prev.signDate
         }))
         if(typeof d.acceptedDiscipline === 'boolean')setAcceptedDiscipline(d.acceptedDiscipline)
@@ -206,7 +213,7 @@ function Contract({terms}:{terms:Terms}) {
       if(active)ready(true)
     }
     void restore()
-    return ()=>{active=false;window.removeEventListener('panah-signed',finish)}
+    return ()=>{active=false;window.removeEventListener('panah-submitting',onSubmitting);window.removeEventListener('panah-submit-error',onSubmitError);window.removeEventListener('panah-signed',finish)}
   },[draftKey])
   const warn=()=>message('ذخیره موقت کامل نشد. صفحه را باز نگه دارید.')
   React.useLayoutEffect(()=>{
@@ -228,6 +235,7 @@ function Contract({terms}:{terms:Terms}) {
   // منطق آپلود عکس امضا
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (file) {
       if((!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>5242880)){
         setSignatureImage(null)
@@ -321,7 +329,7 @@ function Contract({terms}:{terms:Terms}) {
   if (signatureImage === null) missingItems.push(abroad ? 'عکس با برگه امضا و تاریخ' : 'تصویر امضا');
   if (!acceptedDiscipline) missingItems.push('تیک پذیرش آیین‌نامه انضباطی');
 
-  const isFormValid = !submitted && missingItems.length === 0 && formData.signDate.trim() !== '';
+  const isFormValid = !submitted && !submitting && missingItems.length === 0 && formData.signDate.trim() !== '';
 
   // تابع پرینت بومی مرورگر
   const handlePrint = () => {
@@ -1124,7 +1132,7 @@ function Contract({terms}:{terms:Terms}) {
               >
                 <div className="flex items-center gap-2.5">
                   <FileCheck className={`w-5 h-5 transition-transform ${isFormValid ? 'group-hover:scale-110' : ''}`} />
-                  <span className="tracking-wide">{submitted ? 'قرارداد ثبت شد ✓' : 'ثبت قرارداد'}</span>
+                  <span className="tracking-wide">{submitted ? 'قرارداد ثبت شد ✓' : submitting ? 'در حال ثبت...' : 'ثبت قرارداد'}</span>
                 </div>
                 {!submitted && missingItems.length > 0 && (
                   <span className="text-[11px] font-normal text-[var(--pnh-text-subtle)] leading-5">
