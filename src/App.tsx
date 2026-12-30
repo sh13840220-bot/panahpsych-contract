@@ -1,12 +1,14 @@
 import {readDraft,saveDraft,saveFiles,loadFiles,clearDraft} from './draft'
 import {prepareSignatureImage,optimizeRestoredSignature} from './image'
-import {SupportTicketWidget} from './components/SupportTicketWidget'
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
+const SupportTicketWidget = lazy(() =>
+  import('./components/SupportTicketWidget').then((m) => ({ default: m.SupportTicketWidget })),
+);
 import { 
   Printer, 
   Info, 
@@ -102,23 +104,12 @@ export default function App(){
  if(!ticket){show('برای مشاهده و امضای قرارداد از لینک اختصاصی دعوت‌نامه استفاده کنید.');return}
  rpc('partner_terms_v2',{ticket}).then(set).catch(()=>show('بررسی دعوت‌نامه ممکن نشد. اتصال اینترنت و اعتبار لینک را بررسی کنید.'))
  },[ticket,fix])
- if(fix)return <><Correction ticket={fix}/><SupportTicketWidget/></>
- if(!terms)return <><main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main><SupportTicketWidget/></>
- return <><Contract terms={terms}/><SupportTicketWidget/></>
+ if(fix)return <><Correction ticket={fix}/><Suspense fallback={null}><SupportTicketWidget/></Suspense></>
+ if(!terms)return <><main dir="rtl" className="max-w-lg mx-auto mt-20 p-6 text-center">{notice}</main><Suspense fallback={null}><SupportTicketWidget/></Suspense></>
+ return <><Contract terms={terms}/><Suspense fallback={null}><SupportTicketWidget/></Suspense></>
 }
 function Contract({terms}:{terms:Terms}) {
  const abroad=terms.role==='abroad'
-  React.useEffect(() => {
-    // The optional PDF exporter must never block invitation validation or the form.
-    if (!document.getElementById('contract-pdf-library')) {
-      const library = document.createElement('script')
-      library.id = 'contract-pdf-library'
-      library.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
-      library.async = true
-      library.referrerPolicy = 'no-referrer'
-      document.head.appendChild(library)
-    }
-  }, [])
  const prefill=terms.prefill||null
  const serverDraft=terms.draft||null
  const ticket=new URLSearchParams(location.search).get('invite')||''

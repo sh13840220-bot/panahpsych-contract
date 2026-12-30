@@ -4,7 +4,7 @@
     <meta name="referrer" content="no-referrer">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/webp" href="/assets/images/panah_logo_light.webp" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <title>قرارداد همکاری پلتفرم پناه</title>
   </head>
   <body class="bg-[var(--bg-main)] min-h-screen">
@@ -89,6 +89,32 @@
         const emitProgress = (message) => window.dispatchEvent(new CustomEvent('panah-submit-progress', { detail: { message } }));
         const emitSubmitError = (message) => window.dispatchEvent(new CustomEvent('panah-submit-error', { detail: { message } }));
 
+        // بارگذاری تنبل html2pdf (~600KB) فقط هنگام نیاز تا اینترنت ضعیف و VPN در بارگذاری اولیه معطل نشود
+        let html2pdfPromise = null;
+        function ensureHtml2Pdf(timeoutMs) {
+          if (window.html2pdf) return Promise.resolve(window.html2pdf);
+          if (!html2pdfPromise) {
+            html2pdfPromise = new Promise((resolve) => {
+              const existing = document.getElementById('contract-pdf-library');
+              if (existing) {
+                existing.addEventListener('load', () => resolve(window.html2pdf || null), { once: true });
+                existing.addEventListener('error', () => resolve(null), { once: true });
+                return;
+              }
+              const s = document.createElement('script');
+              s.id = 'contract-pdf-library';
+              s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+              s.async = true;
+              s.referrerPolicy = 'no-referrer';
+              s.onload = () => resolve(window.html2pdf || null);
+              s.onerror = () => { html2pdfPromise = null; resolve(null); };
+              document.head.appendChild(s);
+            });
+          }
+          if (!timeoutMs) return html2pdfPromise;
+          return Promise.race([html2pdfPromise, sleep(timeoutMs).then(() => null)]);
+        }
+
         let submitting = false;
         async function submitToSupabase() {
           if (submitting) return;
@@ -127,7 +153,8 @@
 
             // ۳. ساخت فایل PDF بایگانی (اختیاری و با سقف حجم و زمان تا مانع ثبت قرارداد نشود)
             let pdfBase64 = '';
-            if (window.html2pdf) {
+            const html2pdfLib = await ensureHtml2Pdf(4500);
+            if (html2pdfLib) {
               try {
                 const element = document.querySelector('main.print-container');
                 await Promise.race([document.fonts.ready, sleep(2000)]);
@@ -160,7 +187,7 @@
                   }
                 };
                 const generated = await Promise.race([
-                  window.html2pdf().set(opt).from(element).output('datauristring'),
+                  html2pdfLib().set(opt).from(element).output('datauristring'),
                   sleep(8000).then(() => ''),
                 ]);
                 if (typeof generated === 'string' && generated.length <= 900000) {
@@ -270,10 +297,14 @@
         });
 
         // کلیک روی دکمه دانلود PDF
-        document.addEventListener('click', (e) => {
+        document.addEventListener('click', async (e) => {
           const pdfBtn = e.target.closest('#downloadPdfBtn');
-          if (pdfBtn && window.html2pdf) {
-            window.html2pdf().from(document.querySelector('main.print-container') || document.body).save('Contract.pdf');
+          if (!pdfBtn) return;
+          const lib = await ensureHtml2Pdf(10000);
+          if (lib) {
+            lib().from(document.querySelector('main.print-container') || document.body).save('Contract.pdf');
+          } else {
+            window.print();
           }
         });
       })();
